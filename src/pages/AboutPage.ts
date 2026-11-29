@@ -8,6 +8,10 @@ export class AboutPage extends BasePage {
   static readonly STAT_VALUES = ['127', '2,450', '890', '34'] as const;
   static readonly TEAM_SIZE = 4;
 
+  get main(): Locator {
+    return this.page.getByRole('main');
+  }
+
   get heading(): Locator {
     return this.page.getByRole('heading', { level: 1 });
   }

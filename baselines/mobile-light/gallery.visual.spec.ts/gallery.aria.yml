@@ -1,0 +1,22 @@
+- main:
+  - heading "Art Gallery" [level=1]
+  - searchbox "Search artworks"
+  - combobox "Sort artworks":
+    - option "Newest First" [selected]
+    - option "Oldest First"
+    - 'option "Price: Low to High"'
+    - 'option "Price: High to Low"'
+  - group "Categories":
+    - button "All" [pressed]
+    - button "Digital Art"
+    - button "Photography"
+    - button "3D Render"
+    - button "Illustration"
+  - article:
+    - link /.+/:
+      - img /.+/
+    - heading /.+/ [level=3]:
+      - link /.+/
+  - navigation "Pagination":
+    - button "Previous" [disabled]
+    - button "Next"

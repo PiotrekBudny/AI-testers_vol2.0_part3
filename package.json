@@ -8,7 +8,12 @@
     "test:ui": "playwright test --ui",
     "test:update": "playwright test --update-snapshots",
     "report": "playwright show-report playwright-report",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepare": "husky",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "validate": "npm run lint && npm run typecheck"
   },
   "repository": {
     "type": "git",
@@ -23,9 +28,11 @@
   },
   "homepage": "https://github.com/PiotrekBudny/AI-testers_vol2.0_part3#readme",
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@playwright/mcp": "^0.0.86",
     "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
+    "husky": "9.1.7",
     "typescript": "^7.0.2"
   },
   "private": true

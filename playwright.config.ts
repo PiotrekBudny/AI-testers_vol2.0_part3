@@ -24,7 +24,9 @@ export default defineConfig({
       animations: 'disabled',
       caret: 'hide',
       scale: 'css',
-      maxDiffPixelRatio: 0.01,
+      // Zero tolerance: any differing pixel fails, and no per-pixel color leeway (default threshold is 0.2).
+      maxDiffPixels: 0,
+      threshold: 0,
     },
   },
 

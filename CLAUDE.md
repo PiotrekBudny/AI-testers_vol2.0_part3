@@ -25,6 +25,20 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 - Use it for exploring the app, finding locators and checking UI state interactively. Tests themselves stay in `tests/`.
 - If you're not on Windows, change `command`/`args` in `.mcp.json` to `npx @playwright/mcp ...`.
 
+## Code quality: Biome, TypeScript, Husky
+
+- **Biome** (`@biomejs/biome`, exact-pinned) handles linting, formatting and import sorting. Config: `biome.json`.
+  - Style: 2-space indent, single quotes, semicolons, trailing commas, line width 120, LF line endings.
+  - Also formats JSON and Markdown (incl. this file). Skips `baselines/`, `.claude/` and everything in `.gitignore`.
+- **TypeScript**: `npm run typecheck` (`tsc --noEmit`, strict) over `tests/**` and `playwright.config.ts`.
+- **Husky** (exact-pinned) installs git hooks through the `prepare` script, so `npm install` sets them up.
+  `.husky/pre-commit` runs:
+  1. `biome check --staged`: lint + format + import check on staged files only (it validates, it doesn't fix)
+  2. `npm run typecheck`: whole project
+- If the hook fails, run `npm run lint:fix`, re-stage, and commit again. Don't bypass it with `--no-verify`.
+- The pre-commit hook doesn't run Playwright tests, because they need the app's dev server.
+- `.gitattributes` forces LF (`eol=lf`) so `core.autocrlf` on Windows doesn't trip the Biome formatter.
+
 ## Directory layout
 
 ```
@@ -34,14 +48,17 @@ test-results/       # ACTUAL/diff snapshots, traces from runs — git-ignored
 playwright-report/  # HTML report — git-ignored
 playwright.config.ts
 .mcp.json           # project-scoped MCP servers (Playwright MCP)
+biome.json          # Biome lint/format config
+.husky/pre-commit   # pre-commit validation hook
+.gitattributes      # LF line endings
 ```
 
 ## Snapshots: baselines vs. execution output
 
-| Kind | Location | In git? |
-|---|---|---|
-| Baselines (expected) | `baselines/<spec file>/<name>-<project>.png` | **Yes, commit them** |
-| Execution output (actual, diff, traces) | `test-results/` | **No**, ignored |
+| Kind                                    | Location                                     | In git?              |
+| --------------------------------------- | -------------------------------------------- | -------------------- |
+| Baselines (expected)                    | `baselines/<spec file>/<name>-<project>.png` | **Yes, commit them** |
+| Execution output (actual, diff, traces) | `test-results/`                              | **No**, ignored      |
 
 - Controlled by `snapshotPathTemplate` and `outputDir` in `playwright.config.ts`.
 - Create or update baselines only on purpose: `npm run test:update`. Review the image diff before committing.
@@ -50,21 +67,26 @@ playwright.config.ts
 
 ## npm scripts
 
-| Script | What it does |
-|---|---|
-| `npm test` | Run all tests |
-| `npm run test:headed` | Run with a visible browser |
-| `npm run test:ui` | Playwright UI mode |
+| Script                | What it does                                |
+| --------------------- | ------------------------------------------- |
+| `npm test`            | Run all tests                               |
+| `npm run test:headed` | Run with a visible browser                  |
+| `npm run test:ui`     | Playwright UI mode                          |
 | `npm run test:update` | Regenerate baselines (`--update-snapshots`) |
-| `npm run report` | Open the last HTML report |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run report`      | Open the last HTML report                   |
+| `npm run typecheck`   | `tsc --noEmit`                              |
+| `npm run lint`        | `biome check .` (lint + format + imports)   |
+| `npm run lint:fix`    | `biome check --write .` (apply safe fixes)  |
+| `npm run format`      | `biome format --write .`                    |
+| `npm run validate`    | `lint` + `typecheck` (same as the hook)     |
 
 ## Test conventions
 
 - Assert with `await expect(page|locator).toHaveScreenshot('<explicit-name>.png')`. Always give the snapshot an explicit, kebab-case name.
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
-- Default tolerance: `maxDiffPixelRatio: 0.01` (global). Change it per assertion only with a comment saying why.
+- Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only with a comment saying why.
+- Because tolerance is zero, `npm run test:update` rewrites every baseline that differs at all. Review the diff before committing.
 
 ## Architecture: Page Object + fixtures
 
@@ -90,29 +112,31 @@ Format: `<type>(<optional scope>): <description>`, see https://www.conventionalc
 
 **Types**
 
-| Type | Use for |
-|---|---|
-| `feat` | New test coverage, new page object/fixture, new capability |
-| `fix` | Fixing a broken or flaky test, wrong locator, bad config |
-| `test` | Adding or adjusting test cases without new infrastructure |
-| `baseline` | Adding or updating baseline snapshots only (`baselines/`) |
-| `refactor` | Code restructuring with no behavior change |
-| `chore` | Dependencies, tooling, config, MCP, `.gitignore` |
-| `docs` | `CLAUDE.md`, README, comments |
-| `ci` | CI pipeline changes |
-| `style` | Formatting only |
-| `perf` | Faster test runs |
-| `revert` | Reverting a previous commit |
+| Type       | Use for                                                    |
+| ---------- | ---------------------------------------------------------- |
+| `feat`     | New test coverage, new page object/fixture, new capability |
+| `fix`      | Fixing a broken or flaky test, wrong locator, bad config   |
+| `test`     | Adding or adjusting test cases without new infrastructure  |
+| `baseline` | Adding or updating baseline snapshots only (`baselines/`)  |
+| `refactor` | Code restructuring with no behavior change                 |
+| `chore`    | Dependencies, tooling, config, MCP, `.gitignore`           |
+| `docs`     | `CLAUDE.md`, README, comments                              |
+| `ci`       | CI pipeline changes                                        |
+| `style`    | Formatting only                                            |
+| `perf`     | Faster test runs                                           |
+| `revert`   | Reverting a previous commit                                |
 
 **Scopes** (optional, kebab-case): name the area, e.g. `config`, `mcp`, `fixtures`, `pages`, or a page/feature name like `home`, `gallery`.
 
 **Rules**
+
 - Summary: imperative mood ("add", not "added"/"adds"), lowercase, no trailing period, ≤ 72 chars.
 - One logical change per commit. Commit baseline updates separately (`baseline:`) from code changes when possible, and say in the body why the visuals changed.
 - Breaking changes (e.g. renamed fixtures, changed snapshot paths that invalidate baselines): add `!` after the type/scope and a `BREAKING CHANGE:` footer.
 - Body lines wrap at 100 chars.
 
 **Examples**
+
 ```
 chore: initialize playwright project with vrt config
 chore(mcp): add playwright mcp server
@@ -130,3 +154,5 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Initial Playwright setup: config, separate baselines/test-results locations, npm scripts (incl. `report`), smoke VRT test.
 - 2026-11-29: Added Playwright MCP (`@playwright/mcp` devDependency + project-scoped `.mcp.json`).
 - 2026-11-29: Added Conventional Commits rules for commit messages.
+- 2026-11-29: Added Biome (lint/format), Husky pre-commit hook (Biome on staged files + typecheck), `lint`/`lint:fix`/`format`/`validate` scripts, `.gitattributes` (LF).
+- 2026-11-29: Snapshot tolerance set to zero (`maxDiffPixels: 0`, `threshold: 0`), replacing `maxDiffPixelRatio: 0.01`.

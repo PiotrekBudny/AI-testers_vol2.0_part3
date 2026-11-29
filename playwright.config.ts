@@ -17,7 +17,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
 
-  reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }], ['list']],
+  reporter: [
+    ['html', { outputFolder: 'playwright-report', open: 'never' }],
+    ['list'],
+    // Machine-readable results (incl. expected/actual/diff attachment paths), read by scripts/vrt-results.mjs.
+    ['json', { outputFile: 'test-results/results.json' }],
+  ],
 
   expect: {
     toHaveScreenshot: {

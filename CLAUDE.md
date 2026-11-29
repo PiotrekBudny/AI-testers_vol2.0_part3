@@ -29,14 +29,15 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 
 - **Biome** (`@biomejs/biome`, exact-pinned) handles linting, formatting and import sorting. Config: `biome.json`.
   - Style: 2-space indent, single quotes, semicolons, trailing commas, line width 120, LF line endings.
-  - Also formats JSON and Markdown (incl. this file). Skips `baselines/`, `.claude/` and everything in `.gitignore`.
+  - Also formats JSON and Markdown (incl. this file). Skips `baselines/`, `.claude/settings.local.json`,
+    `.claude/skills/**/*.md` (Biome breaks the YAML frontmatter) and everything in `.gitignore`.
 - **TypeScript**: `npm run typecheck` (`tsc --noEmit`, strict) over `src/**`, `tests/**` and `playwright.config.ts`.
 - **Husky** (exact-pinned) installs git hooks through the `prepare` script, so `npm install` sets them up.
   `.husky/pre-commit` runs:
   1. `biome check --staged`: lint + format + import check on staged files only (it validates, it doesn't fix)
   2. `npm run typecheck`: whole project
 - If the hook fails, run `npm run lint:fix`, re-stage, and commit again. Don't bypass it with `--no-verify`.
-- The pre-commit hook doesn't run Playwright tests, because they need the app's dev server.
+- The pre-commit hook doesn't run the Playwright VRT tests, because they need the app's dev server.
 - `.gitattributes` forces LF (`eol=lf`) so `core.autocrlf` on Windows doesn't trip the Biome formatter.
 
 ## Directory layout
@@ -52,7 +53,49 @@ playwright.config.ts
 biome.json          # Biome lint/format config
 .husky/pre-commit   # pre-commit validation hook
 .gitattributes      # LF line endings
+scripts/vrt-results.mjs           # lists failed snapshots (baseline/actual/diff paths) from the last run
+.claude/settings.json             # project hooks (VRT post-test hook), committed
+.claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
+.claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
 ```
+
+## VRT results analysis (Claude Code)
+
+- Playwright also writes `test-results/results.json` (JSON reporter). It maps every failed snapshot to its
+  `-expected` (= baseline), `-actual` and `-diff` images.
+- `node scripts/vrt-results.mjs` prints the failures from the last run as JSON (`--summary` for one line each).
+  Only unexpected failures are listed (not `test.fail()` or interrupted runs). Each one has a `kind`: `visual`
+  (has a diff), `missing-baseline` or `non-visual`. Exit codes: 2 = no results file, 3 = unreadable.
+- **Every time Claude runs the tests** and there are visual diffs, the project hook in `.claude/settings.json`
+  (PostToolUse + PostToolUseFailure on Bash|PowerShell) makes Claude **ask the user whether to analyse the
+  results**.
+  - It fires when a shell segment _starts with_ `npx playwright test`, `npm test` or `npm run test[:headed]`.
+    It doesn't fire for commands that only mention them (`grep "npm test" …`).
+  - It stays silent for: `--help`, `--list`, `--ui`, baseline updates (`-u`, `--update-snapshots[=all|changed]`,
+    `test:update`), runs without visual failures (passing, missing baselines, non-visual errors), and results
+    more than 2 minutes old (from an earlier run).
+  - Background runs: no results exist yet when the hook fires, so it reminds Claude to run
+    `node scripts/vrt-results.mjs` when the run finishes, and to ask then.
+  - A CLI `--reporter` override replaces the configured reporters, so `results.json` isn't written. The hook
+    says so instead of detecting diffs. Run without `--reporter` to get analysis.
+  - Tests the user runs outside Claude, or with `!` in the prompt, never trigger it. Ask for analysis or run
+    `/vrt-analyze` then.
+- If the user says yes, Claude follows the `vrt-analyze` skill: it reads the diff, baseline and actual images
+  for every failed snapshot and reports one verdict per snapshot (severity, action, root cause, recommendation), in exactly this format (keyed by
+  `<spec> › <snapshot>`), followed by the visual evidence behind it:
+
+  ```json
+  {
+    "about.spec.ts › about.png": {
+      "severity": "critical | major | minor | noise",
+      "action": "block | review | accept",
+      "root_cause": "underlying cause + evidence (confirmed or inferred)",
+      "recommendation": "concrete next step: what to fix or accept, and where"
+    }
+  }
+  ```
+
+- Analysis never updates baselines. That only happens when the user asks.
 
 ## Snapshots: baselines vs. execution output
 
@@ -171,3 +214,6 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Added Biome (lint/format), Husky pre-commit hook (Biome on staged files + typecheck), `lint`/`lint:fix`/`format`/`validate` scripts, `.gitattributes` (LF).
 - 2026-11-29: Snapshot tolerance set to zero (`maxDiffPixels: 0`, `threshold: 0`), replacing `maxDiffPixelRatio: 0.01`.
 - 2026-11-29: Introduced Page Object pattern (`src/pages/`, `BasePage` with `path` + `goto()`, `HomePage`, `AboutPage`). Renamed `smoke.spec.ts` → `home.spec.ts` (baseline moved to `baselines/home.spec.ts/`).
+- 2026-11-29: VRT results analysis: JSON reporter (`test-results/results.json`), `scripts/vrt-results.mjs`, project hook that offers analysis after test runs with diffs, `vrt-analyze` skill (severity/action verdicts).
+- 2026-11-29: `vrt-analyze` verdicts now also include `root_cause` and `recommendation`.
+- 2026-11-29: Code-review fixes for VRT tooling: hook matches only real test runs, ignores stale results, handles background runs and `--reporter`; `vrt-results.mjs` adds `kind` (`missing-baseline`), per-snapshot pixel counts, exit code 3.

@@ -8,7 +8,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!!baselines", "!!.claude"]
+    "includes": ["**", "!!baselines", "!!.claude/settings.local.json", "!!.claude/skills/**/*.md"]
   },
   "formatter": {
     "enabled": true,

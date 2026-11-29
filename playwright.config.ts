@@ -1,12 +1,22 @@
 import { defineConfig } from '@playwright/test';
-import { CONTEXT_DEFAULTS, PROJECT_OPTIONS } from './src/support/environment.mjs';
+import { CONTEXT_DEFAULTS, LOCALE_PROJECT_OPTIONS, PROJECT_OPTIONS } from './src/support/environment.mjs';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:5173';
+const LOCALE_SPEC = '**/*.locale.spec.ts';
 
 const vrtProject = (name: keyof typeof PROJECT_OPTIONS) => ({
   name,
   outputDir: `./test-results/${name}`,
+  testIgnore: LOCALE_SPEC,
   use: PROJECT_OPTIONS[name],
+});
+
+const localeProject = (name: keyof typeof LOCALE_PROJECT_OPTIONS) => ({
+  name,
+  outputDir: `./test-results/${name}`,
+  testMatch: LOCALE_SPEC,
+  grep: new RegExp(`@${name}(?=\\s|$)`),
+  use: LOCALE_PROJECT_OPTIONS[name],
 });
 
 export default defineConfig({
@@ -44,5 +54,12 @@ export default defineConfig({
     ...CONTEXT_DEFAULTS,
   },
 
-  projects: [vrtProject('desktop-light'), vrtProject('desktop-dark'), vrtProject('mobile-light')],
+  projects: [
+    vrtProject('desktop-light'),
+    vrtProject('desktop-dark'),
+    vrtProject('mobile-light'),
+    localeProject('locale-en-US'),
+    localeProject('locale-pl-PL'),
+    localeProject('locale-de-DE'),
+  ],
 });

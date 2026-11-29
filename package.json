@@ -6,7 +6,7 @@
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
-    "test:update": "playwright test --update-snapshots",
+    "test:update": "playwright test --grep-invert @aria --update-snapshots",
     "report": "playwright show-report playwright-report",
     "typecheck": "tsc --noEmit",
     "prepare": "husky",

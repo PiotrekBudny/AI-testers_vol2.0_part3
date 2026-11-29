@@ -36,6 +36,12 @@ export const PROJECT_OPTIONS: Record<'desktop-light' | 'desktop-dark' | 'mobile-
   'mobile-light': { ...MOBILE, colorScheme: 'light' },
 };
 
+export const LOCALE_PROJECT_OPTIONS = {
+  'locale-en-US': { ...PROJECT_OPTIONS['desktop-light'], locale: 'en-US' },
+  'locale-pl-PL': { ...PROJECT_OPTIONS['desktop-light'], locale: 'pl-PL' },
+  'locale-de-DE': { ...PROJECT_OPTIONS['desktop-light'], locale: 'de-DE' },
+} as const satisfies Record<string, BrowserContextOptions>;
+
 export const CONTEXT_DEFAULTS: BrowserContextOptions = { locale: 'en-US', timezoneId: 'UTC' };
 
 export async function pinWebFonts(page: Page): Promise<string[]> {

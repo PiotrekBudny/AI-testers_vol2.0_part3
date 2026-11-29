@@ -1,0 +1,11 @@
+- main:
+  - heading "Payout settings" [level=1]
+  - navigation "Payout sections":
+    - button "Overview"
+    - button "Methods"
+    - button "History"
+  - heading "Recipient information" [level=2]
+  - term: Tax ID
+  - term: Account number
+  - term: Country
+  - button "Save settings"

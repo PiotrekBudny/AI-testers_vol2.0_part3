@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { GalleryPage } from '../src/pages/GalleryPage';
 
-test('gallery main content matches its accessibility snapshot', async ({ page }) => {
+test('gallery main content matches its accessibility snapshot', { tag: '@aria' }, async ({ page }) => {
   const gallery = new GalleryPage(page);
   await gallery.goto();
 

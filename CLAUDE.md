@@ -15,7 +15,7 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 ## Tech stack
 
 - `@playwright/test` (TypeScript), Node 24+
-- Browser: Chromium only, in three Playwright projects (every spec runs in all three):
+- Browser: Chromium only. Standard specs run in these three projects:
 
   | Project         | Device                                      | Viewport | Color scheme |
   | --------------- | ------------------------------------------- | -------- | ------------ |
@@ -27,7 +27,13 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
   - The app follows `prefers-color-scheme`: with `colorScheme: 'dark'` it sets `html.dark` itself, so no toggle
     click is needed.
   - Run one project with `npx playwright test --project=mobile-light`.
-- Deterministic rendering: locale `en-US`, timezone `UTC`, animations disabled, caret hidden
+- Locale-specific specs use `*.locale.spec.ts` and tag each test with its project name, such as `@locale-pl-PL`.
+  `locale-en-US`, `locale-pl-PL`, and `locale-de-DE` use the desktop-light profile with their own browser locale.
+  Payouts also selects the app language through its visible language picker.
+  Run them together with `npx playwright test payouts`.
+- Payouts tracks the known Export keyboard defect, document language mismatch, untranslated German status,
+  and unstable screenshot in separate `test.fixme` cases with `bug` annotations. Its other locale checks run normally.
+- Rendering defaults include locale `en-US`, timezone `UTC`, animations disabled, and caret hidden.
 
 ## Playwright MCP
 
@@ -91,6 +97,8 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/responsive-diff-analyzer/ # mobile vs desktop: responsive behaviour or bug, plus WCAG 2.2 checks
 .claude/skills/dark-mode-audit/          # vision-based WCAG AA pre-check of dark mode vs light (contrast, icons, links, focus)
 .claude/skills/aria-migration-assistant/ # compares before and after accessibility-tree YAML snapshots
+.claude/skills/i18n-layout-audit/        # checks text reflow, clipping, and overlap across locale baselines
+.claude/skills/i18n-aria-audit/          # compares locale accessibility trees and verifies native action controls
 ```
 
 ## VRT results analysis (Claude Code)
@@ -134,16 +142,18 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 
 ## Snapshots: baselines vs. execution output
 
-| Kind                                    | Location                                     | In git?              |
-| --------------------------------------- | -------------------------------------------- | -------------------- |
-| Baselines (expected)                    | `baselines/<project>/<spec file>/<name>.png` | **Yes, commit them** |
-| Execution output (actual, diff, traces) | `test-results/<project>/`                    | **No**, ignored      |
+| Kind                                    | Location                           | In git?              |
+| --------------------------------------- | ---------------------------------- | -------------------- |
+| Baselines (expected)                    | `baselines/<project>/<spec file>/` | **Yes, commit them** |
+| Execution output (actual, diff, traces) | `test-results/<project>/`          | **No**, ignored      |
 
-- Controlled by `snapshotPathTemplate` (global) and `outputDir` (per project, via the `vrtProject()` helper, options from `src/support/environment.mts`) in
+- Controlled by `snapshotPathTemplate` (global) and `outputDir` (per project, with options from `src/support/environment.mts`) in
   `playwright.config.ts`.
-- A new snapshot needs a baseline in all three projects: `npx playwright test <spec> --update-snapshots=missing`.
-  Review the dark and mobile images too.
-- Create or update baselines only on purpose: `npm run test:update`. Review the image diff before committing.
+- Generate missing baselines for the projects that run the spec with `npx playwright test <spec> --update-snapshots=missing`.
+  Review each project image. Locale-specific `.png` and `.aria.yml` baselines are stored together under their locale project.
+- Refresh screenshots with `npm run test:update`. Tag accessibility snapshot tests with `@aria` so this command excludes them.
+  Refresh ARIA snapshots deliberately with `npx playwright test --grep @aria --update-snapshots=changed`.
+  Review the image or YAML diff before committing.
 - Never commit anything from `test-results/` or `playwright-report/`.
 - Baselines depend on the OS/font rendering. Generate them on the same platform the suite runs on (currently Windows/local).
 
@@ -154,7 +164,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 | `npm test`             | Run all tests                                             |
 | `npm run test:headed`  | Run with a visible browser                                |
 | `npm run test:ui`      | Playwright UI mode                                        |
-| `npm run test:update`  | Regenerate baselines (`--update-snapshots`)               |
+| `npm run test:update`  | Regenerate screenshot baselines                           |
 | `npm run report`       | Open the last HTML report                                 |
 | `npm run typecheck`    | `tsc --noEmit`                                            |
 | `npm run lint`         | `biome check .` (lint + format + imports)                 |
@@ -170,7 +180,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
 - Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only when the user agrees, and record why in the commit body.
-- Because tolerance is zero, `npm run test:update` rewrites every baseline that differs at all. Review the diff before committing.
+- Because tolerance is zero, `npm run test:update` rewrites every screenshot baseline that differs at all. Review the diff before committing.
 - Time and timers: pages with clock- or timer-driven content call `await xPage.freezeClock()` **before**
   `goto()`. It runs `page.clock.install({ time })` + `page.clock.pauseAt(time)` with `BasePage.FIXED_TIME`.
   Pausing also stops timer-driven `Math.random` tickers and carousels. On `/live` and `/`, a re-rolled
@@ -181,6 +191,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     running, and `AboutPage.waitForReady()` waits for the final values.
   - Every full-page snapshot needs `fixDate()` or `freezeClock()`, even without visible time content: the footer
     shows `© <current year>` from the real date, so an unpinned baseline breaks every 1 January.
+    Payouts captures the live reference, payout date, and footer year pending baseline review.
   - Pausing before `goto()` also stops startup timers and `requestAnimationFrame`. When you add `freezeClock()`
     to a page, check that the frozen baseline looks like the real page (no element stuck mid-fade or missing).
     The home and live baselines were checked.
@@ -333,3 +344,7 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: `vrt-mask-analysis` gained a mandatory visual mask check (step 5b): masked full-page screenshots in all three projects, reviewed by eye before the JSON is written.
 - 2026-11-29: Code-review fixes: shared `src/support/environment.mts` (config, BasePage and scripts no longer duplicate device options or font routing); font pinning fails loudly on an unexpected CSS URL or missing font file; `fonts:vendor` stages downloads and keeps fixtures on failure; image ready-waits require `naturalWidth > 0`; skill probes pin fonts and use printed project options (Pixel 7 is 412×839, not 915); audit script handles nested routes and spec paths.
 - 2026-11-29: Added `aria-migration-assistant` to compare before and after accessibility trees and report semantic changes, screen-reader impact, and a migration verdict. Reports are saved to `analysis-json/aria-migration-assistant/`.
+- 2026-11-29: Added English, Polish, and German desktop-light projects for `/payouts`, with a separate screenshot and accessibility baseline per locale. The Payouts screenshot captures the live date and reference while the page is under review.
+- 2026-11-29: Added `i18n-layout-audit` to review localized text layout with Playwright MCP and explain which issues a pixel diff would catch.
+- 2026-11-29: Added `i18n-aria-audit` to compare accessibility structure between locales and verify native control fixes with exact YAML and keyboard evidence.
+- 2026-11-29: Marked known Payouts bugs with individual `test.fixme` cases, added a native button and Tab contract for Export, and excluded `@aria` tests from screenshot updates.

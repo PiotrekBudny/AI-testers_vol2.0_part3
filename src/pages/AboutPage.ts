@@ -4,38 +4,45 @@ import { BasePage } from './BasePage';
 export class AboutPage extends BasePage {
   readonly path = '/about';
 
-  /** Final values of the stats counters, in display order. */
+  static readonly HEADING_TEXT = 'About Pixelarium';
   static readonly STAT_VALUES = ['127', '2,450', '890', '34'] as const;
+  static readonly TEAM_SIZE = 4;
 
   get heading(): Locator {
-    return this.page.getByRole('heading', { name: 'About Pixelarium', level: 1 });
+    return this.page.getByRole('heading', { level: 1 });
   }
 
   get stats(): Locator {
-    return this.page.getByRole('region', { name: 'Statistics' });
+    return this.page.getByRole('region').nth(1);
+  }
+
+  get statValues(): Locator {
+    return this.stats.locator('p:first-child:has(+ p)');
+  }
+
+  get teamCards(): Locator {
+    return this.page.getByRole('article');
   }
 
   get teamAvatars(): Locator {
-    return this.page.getByRole('region', { name: 'Our Team' }).getByRole('img');
+    return this.teamCards.getByRole('img');
   }
 
   get contactForm(): Locator {
-    return this.page.getByRole('form', { name: 'Contact Us' });
+    return this.page.getByRole('form');
+  }
+
+  get mapPlaceholder(): Locator {
+    return this.page.getByTestId('map-placeholder');
   }
 
   override async waitForReady(): Promise<void> {
     await super.waitForReady();
-    await expect(this.heading).toBeVisible();
-
-    // Team avatars are SVG files: wait until every one has loaded so the snapshot doesn't catch empty circles.
-    await expect(this.teamAvatars).toHaveCount(4);
+    await expect(this.heading).toHaveText(AboutPage.HEADING_TEXT);
+    await expect(this.teamAvatars).toHaveCount(AboutPage.TEAM_SIZE);
     for (const avatar of await this.teamAvatars.all()) {
       await expect(avatar).toHaveJSProperty('complete', true);
     }
-
-    // Stats count up via JS after load (not stopped by `animations: 'disabled'`): wait for final values.
-    for (const value of AboutPage.STAT_VALUES) {
-      await expect(this.stats.getByText(value, { exact: true })).toBeVisible();
-    }
+    await expect(this.statValues).toHaveText(AboutPage.STAT_VALUES);
   }
 }

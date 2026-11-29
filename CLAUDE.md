@@ -70,7 +70,7 @@ test-results/       # ACTUAL/diff snapshots, traces from runs — git-ignored
   results.json        # JSON report for all projects
   mcp/                # Playwright MCP output
 playwright-report/  # HTML report — git-ignored
-analysis-json/      # JSON output of the analysis skills (vrt-analyze, vrt-mask-analysis, vrt-baseline-stability, responsive-diff-analyzer, dark-mode-audit) — git-ignored
+analysis-json/      # timestamped JSON reports organized by analysis skill (git-ignored)
 playwright.config.ts
 .mcp.json           # project-scoped MCP servers (Playwright MCP)
 biome.json          # Biome lint/format config
@@ -90,6 +90,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/vrt-baseline-stability/ # judges if a spec's baselines are stable (repeat runs + MCP timing probe)
 .claude/skills/responsive-diff-analyzer/ # mobile vs desktop: responsive behaviour or bug, plus WCAG 2.2 checks
 .claude/skills/dark-mode-audit/          # vision-based WCAG AA pre-check of dark mode vs light (contrast, icons, links, focus)
+.claude/skills/aria-migration-assistant/ # compares before and after accessibility-tree YAML snapshots
 ```
 
 ## VRT results analysis (Claude Code)
@@ -331,3 +332,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Added `dark-mode-audit` skill: vision-estimated WCAG AA pre-check of desktop-dark vs desktop-light (text contrast, icon/logo visibility, link distinguishability, focus rings captured via MCP). Output `{ wcag_aa_pass, violations }`, explicitly not proof of compliance.
 - 2026-11-29: `vrt-mask-analysis` gained a mandatory visual mask check (step 5b): masked full-page screenshots in all three projects, reviewed by eye before the JSON is written.
 - 2026-11-29: Code-review fixes: shared `src/support/environment.mts` (config, BasePage and scripts no longer duplicate device options or font routing); font pinning fails loudly on an unexpected CSS URL or missing font file; `fonts:vendor` stages downloads and keeps fixtures on failure; image ready-waits require `naturalWidth > 0`; skill probes pin fonts and use printed project options (Pixel 7 is 412×839, not 915); audit script handles nested routes and spec paths.
+- 2026-11-29: Added `aria-migration-assistant` to compare before and after accessibility trees and report semantic changes, screen-reader impact, and a migration verdict. Reports are saved to `analysis-json/aria-migration-assistant/`.

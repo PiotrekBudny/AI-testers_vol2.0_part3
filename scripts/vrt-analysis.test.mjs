@@ -1,6 +1,3 @@
-// Regression tests for the VRT analysis tooling: scripts/vrt-results.mjs and .claude/hooks/vrt-post-test.mjs.
-// Runs against fixture reports (VRT_RESULTS_FILE), never against real test results. Run: npm run test:tooling
-
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
@@ -13,7 +10,6 @@ const resultsScript = resolve(root, 'scripts/vrt-results.mjs');
 const hookScript = resolve(root, '.claude/hooks/vrt-post-test.mjs');
 const dir = mkdtempSync(join(tmpdir(), 'vrt-tooling-'));
 
-// --- fixture builders ---------------------------------------------------------------------------------
 const shot = (name, pixels) => ({
   message: `Error: expect(page).toHaveScreenshot(expected) failed\n\n  ${pixels} pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: ${name}.png\n\nCall log:\n  - x`,
 });
@@ -80,7 +76,6 @@ const hook = (command, file, toolInput = {}) => {
   return out ? JSON.parse(out).hookSpecificOutput.additionalContext : '';
 };
 
-// --- vrt-results.mjs ------------------------------------------------------------------------------------
 describe('vrt-results.mjs', () => {
   test('visual failure: snapshot triple with exact pixel count', () => {
     const r = results(writeReport('visual', reports.visual));
@@ -128,7 +123,6 @@ describe('vrt-results.mjs', () => {
   });
 });
 
-// --- vrt-post-test.mjs (hook) ------------------------------------------------------------------------------
 describe('vrt-post-test.mjs hook', () => {
   const visual = writeReport('hook-visual', reports.visual);
 

@@ -1,19 +1,16 @@
-# Dependencies
 node_modules/
 
-# Playwright — test execution artifacts (actual/diff screenshots, traces). NOT committed.
 /test-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
 
-# Baselines in /baselines/ ARE committed — do not ignore them.
-
-# Env / OS / IDE
 .env
 .env.*
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+/analysis-json/

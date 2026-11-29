@@ -102,6 +102,18 @@ the image paths), and why you rated severity and action that way.
 
 List non-visual failures after that, with their error message.
 
+## 6. Save the JSON
+
+Save the verdict JSON (exactly the object you presented, valid JSON, no comments) to
+`analysis-json/vrt-analyze/<runAt>.json`. `<runAt>` is the analysed run's `runAt` from
+`vrt-results.mjs`, made filename-safe: `2026-11-29T15:43:29.535Z` → `2026-11-29T15-43-29-535Z` (keep the milliseconds, so two runs in the same second don't overwrite each other). A rerun
+analysis of the same run overwrites its file.
+
+- Use the Write tool, then check the file parses:
+  `node -e "JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))" <file>`
+- `analysis-json/` is git-ignored: never commit it or force-add it.
+- End your answer with one line: `Saved: analysis-json/vrt-analyze/<file>.json`
+
 ## Rules
 
 - Never update baselines (`npm run test:update`, `--update-snapshots`) unless the user asks.

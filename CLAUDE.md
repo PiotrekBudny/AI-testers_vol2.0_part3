@@ -30,7 +30,7 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 - **Biome** (`@biomejs/biome`, exact-pinned) handles linting, formatting and import sorting. Config: `biome.json`.
   - Style: 2-space indent, single quotes, semicolons, trailing commas, line width 120, LF line endings.
   - Also formats JSON and Markdown (incl. this file). Skips `baselines/`, `.claude/` and everything in `.gitignore`.
-- **TypeScript**: `npm run typecheck` (`tsc --noEmit`, strict) over `tests/**` and `playwright.config.ts`.
+- **TypeScript**: `npm run typecheck` (`tsc --noEmit`, strict) over `src/**`, `tests/**` and `playwright.config.ts`.
 - **Husky** (exact-pinned) installs git hooks through the `prepare` script, so `npm install` sets them up.
   `.husky/pre-commit` runs:
   1. `biome check --staged`: lint + format + import check on staged files only (it validates, it doesn't fix)
@@ -42,7 +42,8 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 ## Directory layout
 
 ```
-tests/              # spec files (*.spec.ts)
+src/pages/          # page objects: BasePage + one class per page
+tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
 test-results/       # ACTUAL/diff snapshots, traces from runs — git-ignored
 playwright-report/  # HTML report — git-ignored
@@ -88,11 +89,24 @@ biome.json          # Biome lint/format config
 - Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only with a comment saying why.
 - Because tolerance is zero, `npm run test:update` rewrites every baseline that differs at all. Review the diff before committing.
 
-## Architecture: Page Object + fixtures
+## Architecture: Page Object pattern
 
-- Planned: Page Object pattern exposed via custom Playwright fixtures.
-- **Details TBD. The user will advise on structure and naming.** Don't introduce page objects or fixtures until they do.
-- `tests/smoke.spec.ts` is a temporary smoke test, to be refactored once the pattern is agreed.
+- Page objects live in `src/pages/`, one class per page, file named after the class (`AboutPage.ts` → `AboutPage`).
+- Every page extends the abstract `BasePage` (`src/pages/BasePage.ts`):
+  - each page declares its route in `readonly path` (relative to `baseURL`, e.g. `'/about'`)
+  - `goto()` lives **only** in `BasePage`: it navigates to `this.path`, then calls `waitForReady()`
+  - `waitForReady()` waits for `networkidle` by default. Pages override it for page-specific stability waits
+    (counters, images, etc.) and call `super.waitForReady()` first.
+- Locators are getters on the page class (role-based locators preferred). Specs don't build their own page locators.
+- Specs create page objects directly (`new AboutPage(page)`), call `goto()`, then assert. Snapshot assertions
+  (`toHaveScreenshot`) stay in the spec.
+- Custom Playwright fixtures exposing page objects: **not yet. The user will advise.** Don't add fixtures until they do.
+
+```ts
+const aboutPage = new AboutPage(page);
+await aboutPage.goto();
+await expect(page).toHaveScreenshot('about.png', { fullPage: true });
+```
 
 ## Git
 
@@ -156,3 +170,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Added Conventional Commits rules for commit messages.
 - 2026-11-29: Added Biome (lint/format), Husky pre-commit hook (Biome on staged files + typecheck), `lint`/`lint:fix`/`format`/`validate` scripts, `.gitattributes` (LF).
 - 2026-11-29: Snapshot tolerance set to zero (`maxDiffPixels: 0`, `threshold: 0`), replacing `maxDiffPixelRatio: 0.01`.
+- 2026-11-29: Introduced Page Object pattern (`src/pages/`, `BasePage` with `path` + `goto()`, `HomePage`, `AboutPage`). Renamed `smoke.spec.ts` → `home.spec.ts` (baseline moved to `baselines/home.spec.ts/`).

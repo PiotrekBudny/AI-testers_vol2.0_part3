@@ -50,6 +50,7 @@ tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
 test-results/       # ACTUAL/diff snapshots, traces from runs — git-ignored
 playwright-report/  # HTML report — git-ignored
+analysis-json/      # JSON output of the vrt-analyze / vrt-mask-analysis / vrt-baseline-stability skills — git-ignored
 playwright.config.ts
 .mcp.json           # project-scoped MCP servers (Playwright MCP)
 biome.json          # Biome lint/format config
@@ -60,6 +61,8 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
 .claude/settings.json             # project hooks (VRT post-test hook), committed
 .claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
 .claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
+.claude/skills/vrt-mask-analysis/ # decides what to mask on a page (MCP + clock/Math.random experiments)
+.claude/skills/vrt-baseline-stability/ # judges if a spec's baselines are stable (repeat runs + MCP timing probe)
 ```
 
 ## VRT results analysis (Claude Code)
@@ -134,8 +137,28 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
 - Assert with `await expect(page|locator).toHaveScreenshot('<explicit-name>.png')`. Always give the snapshot an explicit, kebab-case name.
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
-- Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only with a comment saying why.
+- Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only when the user agrees, and record why in the commit body.
 - Because tolerance is zero, `npm run test:update` rewrites every baseline that differs at all. Review the diff before committing.
+- Time and timers: pages with clock- or timer-driven content call `await xPage.freezeClock()` **before**
+  `goto()`. It runs `page.clock.install({ time })` + `page.clock.pauseAt(time)` with `BasePage.FIXED_TIME`.
+  Pausing also stops timer-driven `Math.random` tickers and carousels. On `/live` and `/`, a re-rolled
+  visitor number (proportional digits) resizes its pill and shifts the neighbouring countdown, which a mask
+  can't hide. Masks stay on as a second line of defence.
+  - Exception: `/about` uses `fixDate()` (`page.clock.setFixedTime`), not `freezeClock()`. Its stats count
+    up through JS timers, and a paused clock would leave them at 0. `fixDate()` pins `Date` while timers keep
+    running, and `AboutPage.waitForReady()` waits for the final values.
+  - Every full-page snapshot needs `fixDate()` or `freezeClock()`, even without visible time content: the footer
+    shows `© <current year>` from the real date, so an unpinned baseline breaks every 1 January.
+  - Pausing before `goto()` also stops startup timers and `requestAnimationFrame`. When you add `freezeClock()`
+    to a page, check that the frozen baseline looks like the real page (no element stuck mid-fade or missing).
+    The home and live baselines were checked.
+- Masks live in the page object as a `dynamicMasks: Locator[]` getter (only `Math.random` values and catalogue
+  data). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
+- Before committing a new or changed baseline, run the `vrt-baseline-stability` skill on its spec. Passing
+  repeat runs alone isn't enough.
+- **No comments in any file**: code, config, scripts, hooks, `.gitignore`/`.gitattributes`. Use clear names, and
+  put the rationale in this file or in commit messages. If a lint rule would need a suppression comment, change the
+  code instead.
 
 ## Architecture: Page Object pattern
 
@@ -145,7 +168,22 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
   - `goto()` lives **only** in `BasePage`: it navigates to `this.path`, then calls `waitForReady()`
   - `waitForReady()` waits for `networkidle` by default. Pages override it for page-specific stability waits
     (counters, images, etc.) and call `super.waitForReady()` first.
-- Locators are getters on the page class (role-based locators preferred). Specs don't build their own page locators.
+  - `freezeClock(time = BasePage.FIXED_TIME)` installs and pauses Playwright's clock. Call it before `goto()`.
+  - `fixDate(time = BasePage.FIXED_TIME)` only pins `Date` (`setFixedTime`); timers keep running. Call it before `goto()`.
+- Locators are getters on the page class. Specs don't build their own page locators.
+- Locator priority (check the live app with Playwright MCP for `data-testid` first):
+  1. `getByTestId(...)`, or CSS scoped under a test id (`getByTestId('bid-ticker').locator('p:not(:first-child)')`,
+     `board.locator('div:has(> [data-testid="bid-ticker"])')`)
+  2. role **without** an accessible name (`getByRole('heading', { level: 1 })`, `getByRole('article')`, `getByRole('form')`)
+  3. structural CSS, last resort
+  - Don't use name or text locators (`getByRole(..., { name })`, `getByText`) or XPath. Assert text with
+    `toHaveText` on a locator instead.
+- Known gap: the app (not managed here) has few test ids. Home has `hero-section`, About only `map-placeholder`,
+  Live has all widgets. On About, this means two positional or page-wide locators: `AboutPage.stats` is
+  `getByRole('region').nth(1)` (breaks if a region is added or reordered above it), and `teamCards` is every
+  `article` on the page (breaks if another article appears). The only alternatives are name-based locators,
+  which are not allowed. `waitForReady()` checks the heading text so a wrong page fails clearly. Ask the app team
+  for test ids on the About sections, stat values and team cards, then switch to them.
 - Specs create page objects directly (`new AboutPage(page)`), call `goto()`, then assert. Snapshot assertions
   (`toHaveScreenshot`) stay in the spec.
 - Custom Playwright fixtures exposing page objects: **not yet. The user will advise.** Don't add fixtures until they do.
@@ -222,3 +260,11 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: VRT results analysis: JSON reporter (`test-results/results.json`), `scripts/vrt-results.mjs`, project hook that offers analysis after test runs with diffs, `vrt-analyze` skill (severity/action verdicts).
 - 2026-11-29: `vrt-analyze` verdicts now also include `root_cause` and `recommendation`.
 - 2026-11-29: Code-review fixes for VRT tooling: hook matches only real test runs, ignores stale results, handles background runs and `--reporter`; `vrt-results.mjs` adds `kind` (`missing-baseline`), per-snapshot pixel counts, exit code 3; `test:tooling` regression tests (also in pre-commit).
+- 2026-11-29: Added `vrt-mask-analysis` skill: must/should/nice-to-mask JSON for a page, proven via Playwright MCP experiments (frozen clock, stubbed `Math.random`).
+- 2026-11-29: Both analysis skills save their JSON to `analysis-json/<skill>/` (git-ignored).
+- 2026-11-29: Live page VRT tests (`LivePage`, `live.spec.ts`: full page, stat cards, drop banner). Masks from `vrt-mask-analysis`; clock installed + paused before `goto` (frozen timers stop random tickers from shifting the banner layout).
+- 2026-11-29: Removed all comments from code/config files (rationale moved here). Locators moved to `data-testid` (or test-id-scoped CSS) and nameless roles. No more names, `getByText` or XPath.
+- 2026-11-29: Added `vrt-baseline-stability` skill: `{ stable, flaky_elements, recommendation }` from 10× serial + 10× parallel runs and an MCP timing probe; saved to `analysis-json/vrt-baseline-stability/`.
+- 2026-11-29: Stabilised the home snapshot per `vrt-baseline-stability`: `BasePage.freezeClock()` (install + pauseAt, shared `FIXED_TIME`), `HomePage.dynamicMasks` (visitor number), home baseline regenerated (countdown 30d 00:00:00, date on the fixed clock). Live spec uses `freezeClock()` too.
+- 2026-11-29: Code-review fixes: About heading text check, read-only `STAT_VALUES`, home testimonial scoped to `testimonial-timestamp`, analysis file names keep milliseconds. Documented the About clock exception, the frozen-baseline check and the About locator gap.
+- 2026-11-29: About baseline pinned to a fixed date via new `BasePage.fixDate()`: the footer year came from the real date and would have broken the baseline on 2027-01-01 (found by `vrt-baseline-stability`).

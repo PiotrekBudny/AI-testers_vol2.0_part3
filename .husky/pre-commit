@@ -1,3 +1,5 @@
-# Validate before every commit: Biome (lint + format + imports) on staged files, then full TS typecheck.
+# Validate before every commit: Biome (lint + format + imports) on staged files, full TS typecheck,
+# and the VRT tooling regression tests (fast, no app server needed).
 npx biome check --staged --no-errors-on-unmatched
 npm run typecheck
+npm run test:tooling

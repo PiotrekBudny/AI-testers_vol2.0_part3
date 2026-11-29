@@ -36,6 +36,8 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
   `.husky/pre-commit` runs:
   1. `biome check --staged`: lint + format + import check on staged files only (it validates, it doesn't fix)
   2. `npm run typecheck`: whole project
+  3. `npm run test:tooling`: regression tests for the VRT analysis tooling (`scripts/vrt-analysis.test.mjs`,
+     about 2s, fixture-based)
 - If the hook fails, run `npm run lint:fix`, re-stage, and commit again. Don't bypass it with `--no-verify`.
 - The pre-commit hook doesn't run the Playwright VRT tests, because they need the app's dev server.
 - `.gitattributes` forces LF (`eol=lf`) so `core.autocrlf` on Windows doesn't trip the Biome formatter.
@@ -54,6 +56,7 @@ biome.json          # Biome lint/format config
 .husky/pre-commit   # pre-commit validation hook
 .gitattributes      # LF line endings
 scripts/vrt-results.mjs           # lists failed snapshots (baseline/actual/diff paths) from the last run
+scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.mjs + the post-test hook
 .claude/settings.json             # project hooks (VRT post-test hook), committed
 .claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
 .claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
@@ -66,6 +69,7 @@ scripts/vrt-results.mjs           # lists failed snapshots (baseline/actual/diff
 - `node scripts/vrt-results.mjs` prints the failures from the last run as JSON (`--summary` for one line each).
   Only unexpected failures are listed (not `test.fail()` or interrupted runs). Each one has a `kind`: `visual`
   (has a diff), `missing-baseline` or `non-visual`. Exit codes: 2 = no results file, 3 = unreadable.
+  `VRT_RESULTS_FILE` overrides the file location (used by the tests).
 - **Every time Claude runs the tests** and there are visual diffs, the project hook in `.claude/settings.json`
   (PostToolUse + PostToolUseFailure on Bash|PowerShell) makes Claude **ask the user whether to analyse the
   results**.
@@ -111,18 +115,19 @@ scripts/vrt-results.mjs           # lists failed snapshots (baseline/actual/diff
 
 ## npm scripts
 
-| Script                | What it does                                |
-| --------------------- | ------------------------------------------- |
-| `npm test`            | Run all tests                               |
-| `npm run test:headed` | Run with a visible browser                  |
-| `npm run test:ui`     | Playwright UI mode                          |
-| `npm run test:update` | Regenerate baselines (`--update-snapshots`) |
-| `npm run report`      | Open the last HTML report                   |
-| `npm run typecheck`   | `tsc --noEmit`                              |
-| `npm run lint`        | `biome check .` (lint + format + imports)   |
-| `npm run lint:fix`    | `biome check --write .` (apply safe fixes)  |
-| `npm run format`      | `biome format --write .`                    |
-| `npm run validate`    | `lint` + `typecheck` (same as the hook)     |
+| Script                 | What it does                                             |
+| ---------------------- | -------------------------------------------------------- |
+| `npm test`             | Run all tests                                            |
+| `npm run test:headed`  | Run with a visible browser                               |
+| `npm run test:ui`      | Playwright UI mode                                       |
+| `npm run test:update`  | Regenerate baselines (`--update-snapshots`)              |
+| `npm run report`       | Open the last HTML report                                |
+| `npm run typecheck`    | `tsc --noEmit`                                           |
+| `npm run lint`         | `biome check .` (lint + format + imports)                |
+| `npm run lint:fix`     | `biome check --write .` (apply safe fixes)               |
+| `npm run format`       | `biome format --write .`                                 |
+| `npm run test:tooling` | VRT tooling regression tests (`node --test`)             |
+| `npm run validate`     | `lint` + `typecheck` + `test:tooling` (same as the hook) |
 
 ## Test conventions
 
@@ -216,4 +221,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Introduced Page Object pattern (`src/pages/`, `BasePage` with `path` + `goto()`, `HomePage`, `AboutPage`). Renamed `smoke.spec.ts` → `home.spec.ts` (baseline moved to `baselines/home.spec.ts/`).
 - 2026-11-29: VRT results analysis: JSON reporter (`test-results/results.json`), `scripts/vrt-results.mjs`, project hook that offers analysis after test runs with diffs, `vrt-analyze` skill (severity/action verdicts).
 - 2026-11-29: `vrt-analyze` verdicts now also include `root_cause` and `recommendation`.
-- 2026-11-29: Code-review fixes for VRT tooling: hook matches only real test runs, ignores stale results, handles background runs and `--reporter`; `vrt-results.mjs` adds `kind` (`missing-baseline`), per-snapshot pixel counts, exit code 3.
+- 2026-11-29: Code-review fixes for VRT tooling: hook matches only real test runs, ignores stale results, handles background runs and `--reporter`; `vrt-results.mjs` adds `kind` (`missing-baseline`), per-snapshot pixel counts, exit code 3; `test:tooling` regression tests (also in pre-commit).

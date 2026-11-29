@@ -1,9 +1,12 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { assertFontsPinned, FIXED_TIME, pinWebFonts } from '../support/environment.mjs';
 
 export abstract class BasePage {
-  static readonly FIXED_TIME = new Date('2026-01-15T10:00:00Z');
+  static readonly FIXED_TIME = FIXED_TIME;
 
   abstract readonly path: string;
+
+  private fontProblems: string[] | null = null;
 
   constructor(readonly page: Page) {}
 
@@ -17,11 +20,22 @@ export abstract class BasePage {
   }
 
   async goto(): Promise<void> {
+    this.fontProblems ??= await pinWebFonts(this.page);
     await this.page.goto(this.path);
     await this.waitForReady();
+    assertFontsPinned(this.fontProblems);
   }
 
   async waitForReady(): Promise<void> {
     await this.page.waitForLoadState('networkidle');
+  }
+
+  protected async expectImagesLoaded(images: Locator, count: number): Promise<void> {
+    await expect(images).toHaveCount(count);
+    for (const image of await images.all()) {
+      await expect
+        .poll(() => image.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0))
+        .toBe(true);
+    }
   }
 }

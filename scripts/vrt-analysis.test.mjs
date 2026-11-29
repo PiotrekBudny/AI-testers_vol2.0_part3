@@ -14,14 +14,16 @@ const shot = (name, pixels) => ({
   message: `Error: expect(page).toHaveScreenshot(expected) failed\n\n  ${pixels} pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: ${name}.png\n\nCall log:\n  - x`,
 });
 const triple = (name) => [
-  { name: `${name}-expected.png`, path: join(root, `baselines/x.spec.ts/${name}-chromium.png`) },
+  { name: `${name}-expected.png`, path: join(root, `baselines/desktop-dark/x.spec.ts/${name}.png`) },
   { name: `${name}-actual.png`, path: join(root, `test-results/x/${name}-actual.png`) },
   { name: `${name}-diff.png`, path: join(root, `test-results/x/${name}-diff.png`) },
 ];
 const spec = (title, testStatus, resultStatus, errors, attachments) => ({
   file: 'x.spec.ts',
   title,
-  tests: [{ projectName: 'chromium', status: testStatus, results: [{ status: resultStatus, errors, attachments }] }],
+  tests: [
+    { projectName: 'desktop-dark', status: testStatus, results: [{ status: resultStatus, errors, attachments }] },
+  ],
 });
 
 const reports = {
@@ -37,7 +39,7 @@ const reports = {
       [
         {
           message:
-            "Error: A snapshot doesn't exist at C:\\repo\\baselines\\x.spec.ts\\new-chromium.png, writing actual.",
+            "Error: A snapshot doesn't exist at C:\\repo\\baselines\\desktop-dark\\x.spec.ts\\new.png, writing actual.",
         },
       ],
       [{ name: 'new-actual.png', path: join(root, 'test-results/x/new-actual.png') }],
@@ -137,7 +139,7 @@ describe('vrt-post-test.mjs hook', () => {
     ]) {
       const ctx = hook(cmd, visual);
       assert.match(ctx, /1 visual failure\(s\)/, cmd);
-      assert.match(ctx, /x\.spec\.ts › page\.png \[200 px different\]/, cmd);
+      assert.match(ctx, /desktop-dark › x\.spec\.ts › page\.png \[200 px different\]/, cmd);
       assert.match(ctx, /AskUserQuestion/, cmd);
     }
   });

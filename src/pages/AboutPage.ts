@@ -39,10 +39,7 @@ export class AboutPage extends BasePage {
   override async waitForReady(): Promise<void> {
     await super.waitForReady();
     await expect(this.heading).toHaveText(AboutPage.HEADING_TEXT);
-    await expect(this.teamAvatars).toHaveCount(AboutPage.TEAM_SIZE);
-    for (const avatar of await this.teamAvatars.all()) {
-      await expect(avatar).toHaveJSProperty('complete', true);
-    }
+    await this.expectImagesLoaded(this.teamAvatars, AboutPage.TEAM_SIZE);
     await expect(this.statValues).toHaveText(AboutPage.STAT_VALUES);
   }
 }

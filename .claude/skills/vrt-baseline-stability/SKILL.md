@@ -20,8 +20,23 @@ Read the spec and its page object in `src/pages/`. Note, per snapshot:
 - masks passed to `toHaveScreenshot` (e.g. `livePage.dynamicMasks`)
 - what `waitForReady()` waits for
 
-Global config (`playwright.config.ts`): 1280×720, `deviceScaleFactor: 1`, `en-US`, `UTC`, light scheme,
-`animations: 'disabled'`, `caret: 'hide'`, zero tolerance (`maxDiffPixels: 0`, `threshold: 0`).
+Global config (`playwright.config.ts`): `en-US`, `UTC`, `deviceScaleFactor: 1`, `animations: 'disabled'`,
+`caret: 'hide'`, zero tolerance (`maxDiffPixels: 0`, `threshold: 0`). Every spec runs in three projects, each
+with its own baselines in `baselines/<project>/`:
+
+`desktop-light` and `desktop-dark` (Desktop Chrome, 1280×720), `mobile-light` (Pixel 7: 412×839, mobile UA,
+`isMobile`, `hasTouch`). The exact options come from `src/support/environment.mts`. Print them for the probe:
+
+```
+node scripts/print-project-options.mjs
+```
+
+It prints `projects.<name>` (the full context options, incl. user agent, locale and timezone), `fixedTime` and
+`fontsDir`. Paste these into the probe. **Don't type viewports or user agents by hand**: a hand-written mobile
+probe (wrong height, no Pixel 7 user agent) renders differently from the test and can report flakiness the
+suite doesn't have.
+
+The verdict covers all three projects. A spec is only stable if it is stable in every project.
 
 If a snapshot has no baseline yet, create it first with
 `npx playwright test <spec> --update-snapshots=missing` and say so in the answer.
@@ -36,7 +51,7 @@ npx playwright test <spec> --repeat-each=10 --retries=0
 ```
 
 The first run is serial (timing as on a quiet machine). The second is parallel (CPU contention, like a busy
-CI agent). Record passed/failed per test. For failures, run `node scripts/vrt-results.mjs` and look at the
+CI agent). Both run all three projects. Record passed/failed per test and project. For failures, run `node scripts/vrt-results.mjs` and look at the
 diff images to see which elements differ.
 
 The post-test hook will ask whether to analyse the diffs. The user asked for this stability check, so
@@ -59,9 +74,18 @@ async (page) => {
       return { key: `${id}|${e.tagName}|${e.className}`, testid: e.dataset.testid ?? null, scope: id, text: e.textContent.replace(/\s+/g, ' ').trim().slice(0, 60), box: [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(',') };
     });
   });
+  const projectOptions = { /* paste projects.<name> from print-project-options.mjs */ };
+  const FONTS_DIR = '<fontsDir from print-project-options.mjs>';
+  const pinFonts = async (p) => {
+    await p.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ path: `${FONTS_DIR}/google-fonts.css`, contentType: 'text/css' }));
+    await p.route('https://fonts.gstatic.com/**', (r) =>
+      r.fulfill({ path: `${FONTS_DIR}/${new URL(r.request().url()).pathname.split('/').pop()}`, contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }),
+    );
+  };
   const run = async () => {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: 'en-US', timezoneId: 'UTC', colorScheme: 'light' });
+    const ctx = await browser.newContext(projectOptions);
     const p = await ctx.newPage();
+    await pinFonts(p);
     await p.goto('http://localhost:5173/<path>');
     await p.waitForLoadState('networkidle');
     const early = await sample(p);
@@ -74,6 +98,10 @@ async (page) => {
 }
 ```
 
+- Always pin the fonts like the tests do (`pinFonts`). Unpinned Google Fonts flip between font builds in fresh
+  contexts (see CLAUDE.md) and would show up as false instability.
+- Run the probe once per project, with that project's printed options. Mobile layouts stack,
+  wrap and truncate differently, so a width change that is harmless on desktop can shift neighbours on mobile.
 - Add the spec's clock setup before `goto` (e.g. `await p.clock.install({ time }); await p.clock.pauseAt(time);`).
   Use the same waits as `waitForReady()`.
 - Compare **early vs late** (time-driven change) and **run 1 vs run 2** (per-load randomness). An element is
@@ -125,8 +153,8 @@ Return **only** this JSON (in a fenced `json` block), one per spec:
 
 - `selector`: a Playwright locator, preferably `page.getByTestId('...')`, then test-id-scoped CSS, then a
   nameless role (see the locator priority in CLAUDE.md)
-- `why`: short cause from the table in step 4, with the evidence (e.g. "Math.random, not in the mask:
-  427 vs 430 between loads")
+- `why`: short cause from the table in step 4, with the evidence and the affected projects (e.g.
+  "Math.random, not in the mask: 427 vs 430 between loads; all projects" or "wraps to two lines; mobile-light only")
 - `recommendation`: concrete next steps in one string: what to mask, what to freeze with `page.clock`
   instead, what to wait for. Also name what must **not** be masked. Mention the repeat-run counts.
 - `stable: true` → `flaky_elements: []`

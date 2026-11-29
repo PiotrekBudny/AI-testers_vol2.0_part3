@@ -25,23 +25,91 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 - Use it for exploring the app, finding locators and checking UI state interactively. Tests themselves stay in `tests/`.
 - If you're not on Windows, change `command`/`args` in `.mcp.json` to `npx @playwright/mcp ...`.
 
+## Code quality: Biome, TypeScript, Husky
+
+- **Biome** (`@biomejs/biome`, exact-pinned) handles linting, formatting and import sorting. Config: `biome.json`.
+  - Style: 2-space indent, single quotes, semicolons, trailing commas, line width 120, LF line endings.
+  - Also formats JSON and Markdown (incl. this file). Skips `baselines/`, `.claude/settings.local.json`,
+    `.claude/skills/**/*.md` (Biome breaks the YAML frontmatter) and everything in `.gitignore`.
+- **TypeScript**: `npm run typecheck` (`tsc --noEmit`, strict) over `src/**`, `tests/**` and `playwright.config.ts`.
+- **Husky** (exact-pinned) installs git hooks through the `prepare` script, so `npm install` sets them up.
+  `.husky/pre-commit` runs:
+  1. `biome check --staged`: lint + format + import check on staged files only (it validates, it doesn't fix)
+  2. `npm run typecheck`: whole project
+  3. `npm run test:tooling`: regression tests for the VRT analysis tooling (`scripts/vrt-analysis.test.mjs`,
+     about 2s, fixture-based)
+- If the hook fails, run `npm run lint:fix`, re-stage, and commit again. Don't bypass it with `--no-verify`.
+- The pre-commit hook doesn't run the Playwright VRT tests, because they need the app's dev server.
+- `.gitattributes` forces LF (`eol=lf`) so `core.autocrlf` on Windows doesn't trip the Biome formatter.
+
 ## Directory layout
 
 ```
-tests/              # spec files (*.spec.ts)
+src/pages/          # page objects: BasePage + one class per page
+tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
 test-results/       # ACTUAL/diff snapshots, traces from runs — git-ignored
 playwright-report/  # HTML report — git-ignored
+analysis-json/      # JSON output of the vrt-analyze / vrt-mask-analysis / vrt-baseline-stability skills — git-ignored
 playwright.config.ts
 .mcp.json           # project-scoped MCP servers (Playwright MCP)
+biome.json          # Biome lint/format config
+.husky/pre-commit   # pre-commit validation hook
+.gitattributes      # LF line endings
+scripts/vrt-results.mjs           # lists failed snapshots (baseline/actual/diff paths) from the last run
+scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.mjs + the post-test hook
+.claude/settings.json             # project hooks (VRT post-test hook), committed
+.claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
+.claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
+.claude/skills/vrt-mask-analysis/ # decides what to mask on a page (MCP + clock/Math.random experiments)
+.claude/skills/vrt-baseline-stability/ # judges if a spec's baselines are stable (repeat runs + MCP timing probe)
 ```
+
+## VRT results analysis (Claude Code)
+
+- Playwright also writes `test-results/results.json` (JSON reporter). It maps every failed snapshot to its
+  `-expected` (= baseline), `-actual` and `-diff` images.
+- `node scripts/vrt-results.mjs` prints the failures from the last run as JSON (`--summary` for one line each).
+  Only unexpected failures are listed (not `test.fail()` or interrupted runs). Each one has a `kind`: `visual`
+  (has a diff), `missing-baseline` or `non-visual`. Exit codes: 2 = no results file, 3 = unreadable.
+  `VRT_RESULTS_FILE` overrides the file location (used by the tests).
+- **Every time Claude runs the tests** and there are visual diffs, the project hook in `.claude/settings.json`
+  (PostToolUse + PostToolUseFailure on Bash|PowerShell) makes Claude **ask the user whether to analyse the
+  results**.
+  - It fires when a shell segment _starts with_ `npx playwright test`, `npm test` or `npm run test[:headed]`.
+    It doesn't fire for commands that only mention them (`grep "npm test" …`).
+  - It stays silent for: `--help`, `--list`, `--ui`, baseline updates (`-u`, `--update-snapshots[=all|changed]`,
+    `test:update`), runs without visual failures (passing, missing baselines, non-visual errors), and results
+    more than 2 minutes old (from an earlier run).
+  - Background runs: no results exist yet when the hook fires, so it reminds Claude to run
+    `node scripts/vrt-results.mjs` when the run finishes, and to ask then.
+  - A CLI `--reporter` override replaces the configured reporters, so `results.json` isn't written. The hook
+    says so instead of detecting diffs. Run without `--reporter` to get analysis.
+  - Tests the user runs outside Claude, or with `!` in the prompt, never trigger it. Ask for analysis or run
+    `/vrt-analyze` then.
+- If the user says yes, Claude follows the `vrt-analyze` skill: it reads the diff, baseline and actual images
+  for every failed snapshot and reports one verdict per snapshot (severity, action, root cause, recommendation), in exactly this format (keyed by
+  `<spec> › <snapshot>`), followed by the visual evidence behind it:
+
+  ```json
+  {
+    "about.spec.ts › about.png": {
+      "severity": "critical | major | minor | noise",
+      "action": "block | review | accept",
+      "root_cause": "underlying cause + evidence (confirmed or inferred)",
+      "recommendation": "concrete next step: what to fix or accept, and where"
+    }
+  }
+  ```
+
+- Analysis never updates baselines. That only happens when the user asks.
 
 ## Snapshots: baselines vs. execution output
 
-| Kind | Location | In git? |
-|---|---|---|
-| Baselines (expected) | `baselines/<spec file>/<name>-<project>.png` | **Yes, commit them** |
-| Execution output (actual, diff, traces) | `test-results/` | **No**, ignored |
+| Kind                                    | Location                                     | In git?              |
+| --------------------------------------- | -------------------------------------------- | -------------------- |
+| Baselines (expected)                    | `baselines/<spec file>/<name>-<project>.png` | **Yes, commit them** |
+| Execution output (actual, diff, traces) | `test-results/`                              | **No**, ignored      |
 
 - Controlled by `snapshotPathTemplate` and `outputDir` in `playwright.config.ts`.
 - Create or update baselines only on purpose: `npm run test:update`. Review the image diff before committing.
@@ -50,27 +118,81 @@ playwright.config.ts
 
 ## npm scripts
 
-| Script | What it does |
-|---|---|
-| `npm test` | Run all tests |
-| `npm run test:headed` | Run with a visible browser |
-| `npm run test:ui` | Playwright UI mode |
-| `npm run test:update` | Regenerate baselines (`--update-snapshots`) |
-| `npm run report` | Open the last HTML report |
-| `npm run typecheck` | `tsc --noEmit` |
+| Script                 | What it does                                             |
+| ---------------------- | -------------------------------------------------------- |
+| `npm test`             | Run all tests                                            |
+| `npm run test:headed`  | Run with a visible browser                               |
+| `npm run test:ui`      | Playwright UI mode                                       |
+| `npm run test:update`  | Regenerate baselines (`--update-snapshots`)              |
+| `npm run report`       | Open the last HTML report                                |
+| `npm run typecheck`    | `tsc --noEmit`                                           |
+| `npm run lint`         | `biome check .` (lint + format + imports)                |
+| `npm run lint:fix`     | `biome check --write .` (apply safe fixes)               |
+| `npm run format`       | `biome format --write .`                                 |
+| `npm run test:tooling` | VRT tooling regression tests (`node --test`)             |
+| `npm run validate`     | `lint` + `typecheck` + `test:tooling` (same as the hook) |
 
 ## Test conventions
 
 - Assert with `await expect(page|locator).toHaveScreenshot('<explicit-name>.png')`. Always give the snapshot an explicit, kebab-case name.
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
-- Default tolerance: `maxDiffPixelRatio: 0.01` (global). Change it per assertion only with a comment saying why.
+- Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only when the user agrees, and record why in the commit body.
+- Because tolerance is zero, `npm run test:update` rewrites every baseline that differs at all. Review the diff before committing.
+- Time and timers: pages with clock- or timer-driven content call `await xPage.freezeClock()` **before**
+  `goto()`. It runs `page.clock.install({ time })` + `page.clock.pauseAt(time)` with `BasePage.FIXED_TIME`.
+  Pausing also stops timer-driven `Math.random` tickers and carousels. On `/live` and `/`, a re-rolled
+  visitor number (proportional digits) resizes its pill and shifts the neighbouring countdown, which a mask
+  can't hide. Masks stay on as a second line of defence.
+  - Exception: `/about` uses `fixDate()` (`page.clock.setFixedTime`), not `freezeClock()`. Its stats count
+    up through JS timers, and a paused clock would leave them at 0. `fixDate()` pins `Date` while timers keep
+    running, and `AboutPage.waitForReady()` waits for the final values.
+  - Every full-page snapshot needs `fixDate()` or `freezeClock()`, even without visible time content: the footer
+    shows `© <current year>` from the real date, so an unpinned baseline breaks every 1 January.
+  - Pausing before `goto()` also stops startup timers and `requestAnimationFrame`. When you add `freezeClock()`
+    to a page, check that the frozen baseline looks like the real page (no element stuck mid-fade or missing).
+    The home and live baselines were checked.
+- Masks live in the page object as a `dynamicMasks: Locator[]` getter (only `Math.random` values and catalogue
+  data). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
+- Before committing a new or changed baseline, run the `vrt-baseline-stability` skill on its spec. Passing
+  repeat runs alone isn't enough.
+- **No comments in any file**: code, config, scripts, hooks, `.gitignore`/`.gitattributes`. Use clear names, and
+  put the rationale in this file or in commit messages. If a lint rule would need a suppression comment, change the
+  code instead.
 
-## Architecture: Page Object + fixtures
+## Architecture: Page Object pattern
 
-- Planned: Page Object pattern exposed via custom Playwright fixtures.
-- **Details TBD. The user will advise on structure and naming.** Don't introduce page objects or fixtures until they do.
-- `tests/smoke.spec.ts` is a temporary smoke test, to be refactored once the pattern is agreed.
+- Page objects live in `src/pages/`, one class per page, file named after the class (`AboutPage.ts` → `AboutPage`).
+- Every page extends the abstract `BasePage` (`src/pages/BasePage.ts`):
+  - each page declares its route in `readonly path` (relative to `baseURL`, e.g. `'/about'`)
+  - `goto()` lives **only** in `BasePage`: it navigates to `this.path`, then calls `waitForReady()`
+  - `waitForReady()` waits for `networkidle` by default. Pages override it for page-specific stability waits
+    (counters, images, etc.) and call `super.waitForReady()` first.
+  - `freezeClock(time = BasePage.FIXED_TIME)` installs and pauses Playwright's clock. Call it before `goto()`.
+  - `fixDate(time = BasePage.FIXED_TIME)` only pins `Date` (`setFixedTime`); timers keep running. Call it before `goto()`.
+- Locators are getters on the page class. Specs don't build their own page locators.
+- Locator priority (check the live app with Playwright MCP for `data-testid` first):
+  1. `getByTestId(...)`, or CSS scoped under a test id (`getByTestId('bid-ticker').locator('p:not(:first-child)')`,
+     `board.locator('div:has(> [data-testid="bid-ticker"])')`)
+  2. role **without** an accessible name (`getByRole('heading', { level: 1 })`, `getByRole('article')`, `getByRole('form')`)
+  3. structural CSS, last resort
+  - Don't use name or text locators (`getByRole(..., { name })`, `getByText`) or XPath. Assert text with
+    `toHaveText` on a locator instead.
+- Known gap: the app (not managed here) has few test ids. Home has `hero-section`, About only `map-placeholder`,
+  Live has all widgets. On About, this means two positional or page-wide locators: `AboutPage.stats` is
+  `getByRole('region').nth(1)` (breaks if a region is added or reordered above it), and `teamCards` is every
+  `article` on the page (breaks if another article appears). The only alternatives are name-based locators,
+  which are not allowed. `waitForReady()` checks the heading text so a wrong page fails clearly. Ask the app team
+  for test ids on the About sections, stat values and team cards, then switch to them.
+- Specs create page objects directly (`new AboutPage(page)`), call `goto()`, then assert. Snapshot assertions
+  (`toHaveScreenshot`) stay in the spec.
+- Custom Playwright fixtures exposing page objects: **not yet. The user will advise.** Don't add fixtures until they do.
+
+```ts
+const aboutPage = new AboutPage(page);
+await aboutPage.goto();
+await expect(page).toHaveScreenshot('about.png', { fullPage: true });
+```
 
 ## Git
 
@@ -90,29 +212,31 @@ Format: `<type>(<optional scope>): <description>`, see https://www.conventionalc
 
 **Types**
 
-| Type | Use for |
-|---|---|
-| `feat` | New test coverage, new page object/fixture, new capability |
-| `fix` | Fixing a broken or flaky test, wrong locator, bad config |
-| `test` | Adding or adjusting test cases without new infrastructure |
-| `baseline` | Adding or updating baseline snapshots only (`baselines/`) |
-| `refactor` | Code restructuring with no behavior change |
-| `chore` | Dependencies, tooling, config, MCP, `.gitignore` |
-| `docs` | `CLAUDE.md`, README, comments |
-| `ci` | CI pipeline changes |
-| `style` | Formatting only |
-| `perf` | Faster test runs |
-| `revert` | Reverting a previous commit |
+| Type       | Use for                                                    |
+| ---------- | ---------------------------------------------------------- |
+| `feat`     | New test coverage, new page object/fixture, new capability |
+| `fix`      | Fixing a broken or flaky test, wrong locator, bad config   |
+| `test`     | Adding or adjusting test cases without new infrastructure  |
+| `baseline` | Adding or updating baseline snapshots only (`baselines/`)  |
+| `refactor` | Code restructuring with no behavior change                 |
+| `chore`    | Dependencies, tooling, config, MCP, `.gitignore`           |
+| `docs`     | `CLAUDE.md`, README, comments                              |
+| `ci`       | CI pipeline changes                                        |
+| `style`    | Formatting only                                            |
+| `perf`     | Faster test runs                                           |
+| `revert`   | Reverting a previous commit                                |
 
 **Scopes** (optional, kebab-case): name the area, e.g. `config`, `mcp`, `fixtures`, `pages`, or a page/feature name like `home`, `gallery`.
 
 **Rules**
+
 - Summary: imperative mood ("add", not "added"/"adds"), lowercase, no trailing period, ≤ 72 chars.
 - One logical change per commit. Commit baseline updates separately (`baseline:`) from code changes when possible, and say in the body why the visuals changed.
 - Breaking changes (e.g. renamed fixtures, changed snapshot paths that invalidate baselines): add `!` after the type/scope and a `BREAKING CHANGE:` footer.
 - Body lines wrap at 100 chars.
 
 **Examples**
+
 ```
 chore: initialize playwright project with vrt config
 chore(mcp): add playwright mcp server
@@ -130,3 +254,18 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Initial Playwright setup: config, separate baselines/test-results locations, npm scripts (incl. `report`), smoke VRT test.
 - 2026-11-29: Added Playwright MCP (`@playwright/mcp` devDependency + project-scoped `.mcp.json`).
 - 2026-11-29: Added Conventional Commits rules for commit messages.
+- 2026-11-29: Added Biome (lint/format), Husky pre-commit hook (Biome on staged files + typecheck), `lint`/`lint:fix`/`format`/`validate` scripts, `.gitattributes` (LF).
+- 2026-11-29: Snapshot tolerance set to zero (`maxDiffPixels: 0`, `threshold: 0`), replacing `maxDiffPixelRatio: 0.01`.
+- 2026-11-29: Introduced Page Object pattern (`src/pages/`, `BasePage` with `path` + `goto()`, `HomePage`, `AboutPage`). Renamed `smoke.spec.ts` → `home.spec.ts` (baseline moved to `baselines/home.spec.ts/`).
+- 2026-11-29: VRT results analysis: JSON reporter (`test-results/results.json`), `scripts/vrt-results.mjs`, project hook that offers analysis after test runs with diffs, `vrt-analyze` skill (severity/action verdicts).
+- 2026-11-29: `vrt-analyze` verdicts now also include `root_cause` and `recommendation`.
+- 2026-11-29: Code-review fixes for VRT tooling: hook matches only real test runs, ignores stale results, handles background runs and `--reporter`; `vrt-results.mjs` adds `kind` (`missing-baseline`), per-snapshot pixel counts, exit code 3; `test:tooling` regression tests (also in pre-commit).
+- 2026-11-29: Added `vrt-mask-analysis` skill: must/should/nice-to-mask JSON for a page, proven via Playwright MCP experiments (frozen clock, stubbed `Math.random`).
+- 2026-11-29: Both analysis skills save their JSON to `analysis-json/<skill>/` (git-ignored).
+- 2026-11-29: Live page VRT tests (`LivePage`, `live.spec.ts`: full page, stat cards, drop banner). Masks from `vrt-mask-analysis`; clock installed + paused before `goto` (frozen timers stop random tickers from shifting the banner layout).
+- 2026-11-29: Removed all comments from code/config files (rationale moved here). Locators moved to `data-testid` (or test-id-scoped CSS) and nameless roles. No more names, `getByText` or XPath.
+- 2026-11-29: Added `vrt-baseline-stability` skill: `{ stable, flaky_elements, recommendation }` from 10× serial + 10× parallel runs and an MCP timing probe; saved to `analysis-json/vrt-baseline-stability/`.
+- 2026-11-29: Stabilised the home snapshot per `vrt-baseline-stability`: `BasePage.freezeClock()` (install + pauseAt, shared `FIXED_TIME`), `HomePage.dynamicMasks` (visitor number), home baseline regenerated (countdown 30d 00:00:00, date on the fixed clock). Live spec uses `freezeClock()` too.
+- 2026-11-29: Code-review fixes: About heading text check, read-only `STAT_VALUES`, home testimonial scoped to `testimonial-timestamp`, analysis file names keep milliseconds. Documented the About clock exception, the frozen-baseline check and the About locator gap.
+- 2026-11-29: About baseline pinned to a fixed date via new `BasePage.fixDate()`: the footer year came from the real date and would have broken the baseline on 2027-01-01 (found by `vrt-baseline-stability`).
+- 2026-11-29: Studio page VRT tests (`StudioPage`, `studio.spec.ts`: full page, KPI cards, payout + clock panels). `freezeClock()` freezes payout countdown, "updated Xs ago" and studio clock (unmasked). Masks from `vrt-mask-analysis`: session, revenue, viewers, conversion and the live sales feed are random from the first render (pausing timers does not help), top sale is catalogue data. Judged stable by `vrt-baseline-stability` (60/60 runs + timing probe). `/studio` has no link in the UI, so tests navigate directly.

@@ -80,7 +80,7 @@ if (process.argv.includes('--summary')) {
     const detail = f.snapshots.length
       ? f.snapshots.map((s) => `${s.diff} (${s.diffPixels ?? '?'} px different)`).join(', ')
       : f.message.split('\n')[0];
-    console.log(`- [${f.kind}] ${f.spec} › ${f.test}: ${detail}`);
+    console.log(`- [${f.kind}] ${f.project} › ${f.spec} › ${f.test}: ${detail}`);
   }
 } else {
   const visualFailed = failures.filter((f) => f.kind === 'visual').length;

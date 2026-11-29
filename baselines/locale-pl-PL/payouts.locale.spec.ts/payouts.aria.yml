@@ -1,0 +1,11 @@
+- main:
+  - heading "Ustawienia wypłat" [level=1]
+  - navigation "Sekcje wypłat":
+    - button "Przegląd"
+    - button "Metody"
+    - button "Historia"
+  - heading "Dane odbiorcy" [level=2]
+  - term: NIP
+  - term: Numer rachunku
+  - term: Kraj
+  - button "Zapisz ustawienia"

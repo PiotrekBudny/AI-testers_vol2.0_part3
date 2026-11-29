@@ -73,6 +73,59 @@ selector list (`a, b`) is fine when one element has several random parts (price 
 Run every selector with `document.querySelectorAll` and check that the count is ≥ 1 and that it matches
 exactly the intended value elements (print their `innerText`). Fix or drop any that don't match.
 
+Masks apply in all three projects (`desktop-light`, `desktop-dark`, `mobile-light`). Check the selectors in the
+`mobile-light` context too: mobile layouts can hide, duplicate or restructure elements. Get the exact context
+options (Pixel 7: 412×839, mobile user agent) from `node scripts/print-project-options.mjs`; don't type them by
+hand.
+
+### 5b. Verify the masks visually (required, don't skip)
+
+A selector can match the right element and still mask the wrong area: a block element spans the full card
+width, a mask on a parent hides static labels, an inline value wraps on mobile. Take a masked screenshot per
+project with Playwright MCP (`browser_run_code_unsafe`), using all `must_mask` and `should_mask` selectors and
+the clock setup the test will use:
+
+```js
+async (page) => {
+  const browser = page.context().browser();
+  const masks = ['<must_mask selector>', '<should_mask selector>'];
+  const projects = { /* paste "projects" from node scripts/print-project-options.mjs */ };
+  const FONTS_DIR = '<fontsDir from print-project-options.mjs>';
+  for (const [name, options] of Object.entries(projects)) {
+    const ctx = await browser.newContext(options);
+    const p = await ctx.newPage();
+    await p.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ path: `${FONTS_DIR}/google-fonts.css`, contentType: 'text/css' }));
+    await p.route('https://fonts.gstatic.com/**', (r) =>
+      r.fulfill({ path: `${FONTS_DIR}/${new URL(r.request().url()).pathname.split('/').pop()}`, contentType: 'font/woff2', headers: { 'access-control-allow-origin': '*' } }),
+    );
+    await p.clock.install({ time: new Date('2026-01-15T10:00:00Z') });
+    await p.clock.pauseAt(new Date('2026-01-15T10:00:00Z'));
+    await p.goto('http://localhost:5173/<route>');
+    await p.waitForLoadState('networkidle');
+    await p.screenshot({
+      path: `test-results/mcp/masks-<page>-${name}.png`,
+      fullPage: true,
+      animations: 'disabled',
+      caret: 'hide',
+      mask: masks.map((s) => p.locator(s)),
+    });
+    await ctx.close();
+  }
+}
+```
+
+Use `fixDate()`-style `p.clock.setFixedTime(...)` instead of `install` + `pauseAt` when the page needs running
+timers (see CLAUDE.md, e.g. `/about`). Then open (Read) all three `test-results/mcp/masks-<page>-*.png` and
+check by eye:
+
+- every magenta box sits **exactly** over a dynamic value, and over nothing else
+- no static label, heading, icon or layout element is hidden by a mask (mask narrower if it is)
+- no dynamic value is left uncovered (compare with the elements you classified in step 3)
+- on `mobile-light`, the boxes still follow the stacked/reflowed layout and don't cover neighbouring content
+- clock-driven elements (countdowns, "Xs ago") are **not** masked and show their frozen value
+
+Fix and re-check any selector that fails, before writing the JSON.
+
 ## 6. Output
 
 Return **only** this JSON (no prose around it, except the `Saved:` line from step 7), one entry per selector:

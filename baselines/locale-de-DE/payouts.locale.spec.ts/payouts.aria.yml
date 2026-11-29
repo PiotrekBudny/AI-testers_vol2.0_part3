@@ -1,0 +1,11 @@
+- main:
+  - heading "Auszahlungseinstellungen" [level=1]
+  - navigation "Auszahlungsbereiche":
+    - button "Übersicht"
+    - button "Zahlungsmethoden"
+    - button "Auszahlungsverlauf"
+  - heading "Zahlungsempfängerinformationen" [level=2]
+  - term: Steueridentifikationsnummer
+  - term: Internationale Bankkontonummer
+  - term: Land
+  - button "Auszahlungseinstellungen speichern"

@@ -75,11 +75,13 @@ Go from symptom to cause. "The cards moved" is a symptom. "The Our Team grid wra
 ## 5. Present the results
 
 Per failed snapshot, give the verdict **in exactly this JSON format**, in one fenced `json` block, keyed by
-`<spec> › <snapshot>`:
+`<project> › <spec> › <snapshot>`. The same snapshot exists once per project (`desktop-light`, `desktop-dark`,
+`mobile-light`). When it fails in several projects for the same reason, give each its own entry and say so in
+the root cause:
 
 ```json
 {
-  "about.spec.ts › about.png": {
+  "desktop-light › about.spec.ts › about.png": {
     "severity": "critical",
     "action": "block",
     "root_cause": "The 'Our Team' grid renders 3 columns instead of 4, so the 4th card (Clara Fischer) wraps to a new row and pushes the Contact section down ~280px. Confirmed: computed grid-template-columns has 3 tracks.",

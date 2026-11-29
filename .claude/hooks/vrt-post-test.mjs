@@ -72,7 +72,7 @@ const visual = results.failures.filter((f) => f.kind === 'visual');
 if (visual.length === 0) process.exit(0);
 
 const list = visual.flatMap((f) =>
-  f.snapshots.map((s) => `- ${f.spec} › ${s.snapshot} [${s.diffPixels ?? '?'} px different]: ${s.diff}`),
+  f.snapshots.map((s) => `- ${f.project} › ${f.spec} › ${s.snapshot} [${s.diffPixels ?? '?'} px different]: ${s.diff}`),
 );
 
 emit([

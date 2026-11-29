@@ -15,8 +15,25 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 ## Tech stack
 
 - `@playwright/test` (TypeScript), Node 24+
-- Browser: Chromium only (single project `chromium`), 1280×720, `deviceScaleFactor: 1`
-- Deterministic rendering: locale `en-US`, timezone `UTC`, light color scheme, animations disabled, caret hidden
+- Browser: Chromium only. Standard specs run in these three projects:
+
+  | Project         | Device                                      | Viewport | Color scheme |
+  | --------------- | ------------------------------------------- | -------- | ------------ |
+  | `desktop-light` | Desktop Chrome                              | 1280×720 | light        |
+  | `desktop-dark`  | Desktop Chrome                              | 1280×720 | dark         |
+  | `mobile-light`  | Pixel 7 (`isMobile`, `hasTouch`, mobile UA) | 412×839  | light        |
+  - All projects use `deviceScaleFactor: 1` (mobile too) to keep baselines small and comparable. Screenshots use
+    `scale: 'css'`.
+  - The app follows `prefers-color-scheme`: with `colorScheme: 'dark'` it sets `html.dark` itself, so no toggle
+    click is needed.
+  - Run one project with `npx playwright test --project=mobile-light`.
+- Locale-specific specs use `*.locale.spec.ts` and tag each test with its project name, such as `@locale-pl-PL`.
+  `locale-en-US`, `locale-pl-PL`, and `locale-de-DE` use the desktop-light profile with their own browser locale.
+  Payouts also selects the app language through its visible language picker.
+  Run them together with `npx playwright test payouts`.
+- Payouts tracks the known Export keyboard defect, document language mismatch, untranslated German status,
+  and unstable screenshot in separate `test.fixme` cases with `bug` annotations. Its other locale checks run normally.
+- Rendering defaults include locale `en-US`, timezone `UTC`, animations disabled, and caret hidden.
 
 ## Playwright MCP
 
@@ -46,11 +63,20 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 
 ```
 src/pages/          # page objects: BasePage + one class per page
+src/support/environment.mts  # shared test environment: fixed time, project device options, font pinning
 tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
+  desktop-light/      # one folder per project, then <spec file>/<name>.png
+  desktop-dark/
+  mobile-light/
 test-results/       # ACTUAL/diff snapshots, traces from runs — git-ignored
+  desktop-light/      # one output folder per project
+  desktop-dark/
+  mobile-light/
+  results.json        # JSON report for all projects
+  mcp/                # Playwright MCP output
 playwright-report/  # HTML report — git-ignored
-analysis-json/      # JSON output of the vrt-analyze / vrt-mask-analysis / vrt-baseline-stability skills — git-ignored
+analysis-json/      # timestamped JSON reports organized by analysis skill (git-ignored)
 playwright.config.ts
 .mcp.json           # project-scoped MCP servers (Playwright MCP)
 biome.json          # Biome lint/format config
@@ -58,11 +84,21 @@ biome.json          # Biome lint/format config
 .gitattributes      # LF line endings
 scripts/vrt-results.mjs           # lists failed snapshots (baseline/actual/diff paths) from the last run
 scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.mjs + the post-test hook
+scripts/vendor-fonts.mjs          # downloads the app's Google Fonts CSS + font files into fixtures/fonts/
+scripts/print-project-options.mjs # prints the exact project context options + fonts dir for MCP probes
+scripts/responsive-audit.mjs      # measures overflow, overlaps, clipping, touch targets, contrast per viewport (incl. 320px)
+fixtures/fonts/                   # vendored web fonts (Inter, JetBrains Mono; SIL OFL), served to every test
+fixtures/font-licenses/           # license notices retained when font fixtures are refreshed
 .claude/settings.json             # project hooks (VRT post-test hook), committed
 .claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
 .claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
 .claude/skills/vrt-mask-analysis/ # decides what to mask on a page (MCP + clock/Math.random experiments)
 .claude/skills/vrt-baseline-stability/ # judges if a spec's baselines are stable (repeat runs + MCP timing probe)
+.claude/skills/responsive-diff-analyzer/ # mobile vs desktop: responsive behaviour or bug, plus WCAG 2.2 checks
+.claude/skills/dark-mode-audit/          # vision-based WCAG AA pre-check of dark mode vs light (contrast, icons, links, focus)
+.claude/skills/aria-migration-assistant/ # compares before and after accessibility-tree YAML snapshots
+.claude/skills/i18n-layout-audit/        # checks text reflow, clipping, and overlap across locale baselines
+.claude/skills/i18n-aria-audit/          # compares locale accessibility trees and verifies native action controls
 ```
 
 ## VRT results analysis (Claude Code)
@@ -89,11 +125,11 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
     `/vrt-analyze` then.
 - If the user says yes, Claude follows the `vrt-analyze` skill: it reads the diff, baseline and actual images
   for every failed snapshot and reports one verdict per snapshot (severity, action, root cause, recommendation), in exactly this format (keyed by
-  `<spec> › <snapshot>`), followed by the visual evidence behind it:
+  `<project> › <spec> › <snapshot>`), followed by the visual evidence behind it:
 
   ```json
   {
-    "about.spec.ts › about.png": {
+    "desktop-light › about.spec.ts › about.png": {
       "severity": "critical | major | minor | noise",
       "action": "block | review | accept",
       "root_cause": "underlying cause + evidence (confirmed or inferred)",
@@ -106,31 +142,37 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
 
 ## Snapshots: baselines vs. execution output
 
-| Kind                                    | Location                                     | In git?              |
-| --------------------------------------- | -------------------------------------------- | -------------------- |
-| Baselines (expected)                    | `baselines/<spec file>/<name>-<project>.png` | **Yes, commit them** |
-| Execution output (actual, diff, traces) | `test-results/`                              | **No**, ignored      |
+| Kind                                    | Location                           | In git?              |
+| --------------------------------------- | ---------------------------------- | -------------------- |
+| Baselines (expected)                    | `baselines/<project>/<spec file>/` | **Yes, commit them** |
+| Execution output (actual, diff, traces) | `test-results/<project>/`          | **No**, ignored      |
 
-- Controlled by `snapshotPathTemplate` and `outputDir` in `playwright.config.ts`.
-- Create or update baselines only on purpose: `npm run test:update`. Review the image diff before committing.
+- Controlled by `snapshotPathTemplate` (global) and `outputDir` (per project, with options from `src/support/environment.mts`) in
+  `playwright.config.ts`.
+- Generate missing baselines for the projects that run the spec with `npx playwright test <spec> --update-snapshots=missing`.
+  Review each project image. Locale-specific `.png` and `.aria.yml` baselines are stored together under their locale project.
+- Refresh screenshots with `npm run test:update`. Tag accessibility snapshot tests with `@aria` so this command excludes them.
+  Refresh ARIA snapshots deliberately with `npx playwright test --grep @aria --update-snapshots=changed`.
+  Review the image or YAML diff before committing.
 - Never commit anything from `test-results/` or `playwright-report/`.
 - Baselines depend on the OS/font rendering. Generate them on the same platform the suite runs on (currently Windows/local).
 
 ## npm scripts
 
-| Script                 | What it does                                             |
-| ---------------------- | -------------------------------------------------------- |
-| `npm test`             | Run all tests                                            |
-| `npm run test:headed`  | Run with a visible browser                               |
-| `npm run test:ui`      | Playwright UI mode                                       |
-| `npm run test:update`  | Regenerate baselines (`--update-snapshots`)              |
-| `npm run report`       | Open the last HTML report                                |
-| `npm run typecheck`    | `tsc --noEmit`                                           |
-| `npm run lint`         | `biome check .` (lint + format + imports)                |
-| `npm run lint:fix`     | `biome check --write .` (apply safe fixes)               |
-| `npm run format`       | `biome format --write .`                                 |
-| `npm run test:tooling` | VRT tooling regression tests (`node --test`)             |
-| `npm run validate`     | `lint` + `typecheck` + `test:tooling` (same as the hook) |
+| Script                 | What it does                                              |
+| ---------------------- | --------------------------------------------------------- |
+| `npm test`             | Run all tests                                             |
+| `npm run test:headed`  | Run with a visible browser                                |
+| `npm run test:ui`      | Playwright UI mode                                        |
+| `npm run test:update`  | Regenerate screenshot baselines                           |
+| `npm run report`       | Open the last HTML report                                 |
+| `npm run typecheck`    | `tsc --noEmit`                                            |
+| `npm run lint`         | `biome check .` (lint + format + imports)                 |
+| `npm run lint:fix`     | `biome check --write .` (apply safe fixes)                |
+| `npm run format`       | `biome format --write .`                                  |
+| `npm run test:tooling` | VRT tooling regression tests (`node --test`)              |
+| `npm run validate`     | `lint` + `typecheck` + `test:tooling` (same as the hook)  |
+| `npm run fonts:vendor` | Re-download the vendored web fonts into `fixtures/fonts/` |
 
 ## Test conventions
 
@@ -138,7 +180,7 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
 - Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only when the user agrees, and record why in the commit body.
-- Because tolerance is zero, `npm run test:update` rewrites every baseline that differs at all. Review the diff before committing.
+- Because tolerance is zero, `npm run test:update` rewrites every screenshot baseline that differs at all. Review the diff before committing.
 - Time and timers: pages with clock- or timer-driven content call `await xPage.freezeClock()` **before**
   `goto()`. It runs `page.clock.install({ time })` + `page.clock.pauseAt(time)` with `BasePage.FIXED_TIME`.
   Pausing also stops timer-driven `Math.random` tickers and carousels. On `/live` and `/`, a re-rolled
@@ -149,9 +191,35 @@ scripts/vrt-analysis.test.mjs     # node:test regression tests for vrt-results.m
     running, and `AboutPage.waitForReady()` waits for the final values.
   - Every full-page snapshot needs `fixDate()` or `freezeClock()`, even without visible time content: the footer
     shows `© <current year>` from the real date, so an unpinned baseline breaks every 1 January.
+    Payouts captures the live reference, payout date, and footer year pending baseline review.
   - Pausing before `goto()` also stops startup timers and `requestAnimationFrame`. When you add `freezeClock()`
     to a page, check that the frozen baseline looks like the real page (no element stuck mid-fade or missing).
     The home and live baselines were checked.
+- Web fonts are vendored: `BasePage.goto()` calls `pinWebFonts()` (`src/support/environment.mts`), which answers
+  every `fonts.googleapis.com` and `fonts.gstatic.com` request from `fixtures/fonts/`. Tests never load fonts
+  from the network.
+  - It fails loudly: if the app requests a different Google Fonts CSS URL than `GOOGLE_FONTS_CSS_URL`, or a font
+    file that isn't vendored, `goto()` throws "Web fonts differ from fixtures/fonts/". So a font change in the app
+    can't stay hidden behind stale fixtures.
+  - `npm run fonts:vendor` downloads into `fixtures/fonts.download/` and replaces `fixtures/fonts/` only when
+    every file has arrived. On a network error it exits 1 and leaves the fixtures untouched.
+  - Why: Google Fonts returns different font files for the same request (by User-Agent, client hints and CDN
+    edge). On `mobile-light` it served two different Inter builds about 1 in 8 times, so fresh contexts flipped
+    between two glyph renderings (2–121 px diffs on every glyph edge, 14–18 of 60 runs failing). Forwarding the
+    requests with a fixed User-Agent was not enough, and it made desktop flaky too. Local font bytes fixed it:
+    one rendering state per project across fresh contexts, and 780/780 repeat runs.
+  - Glyph-edge diffs (scattered single pixels on text, in red or yellow, with no layout change) point to font
+    differences, not content. Check the fonts before masking or loosening anything.
+  - If the app changes its fonts: update `GOOGLE_FONTS_CSS_URL`, run `npm run fonts:vendor`, and regenerate the
+    baselines on purpose.
+- Shared test environment: `src/support/environment.mts` is the single source for `FIXED_TIME`, the project
+  device options (`PROJECT_OPTIONS`, `DESKTOP`, `MOBILE`), the locale/timezone defaults and font pinning. It is
+  used by `playwright.config.ts`, `BasePage` and the scripts. It is an `.mts` (ES module) so plain Node scripts can
+  import it; it must not use `import.meta` (Playwright's config loader compiles it to CommonJS).
+  - Probes run in the Playwright MCP sandbox can't import modules: get the exact options with
+    `node scripts/print-project-options.mjs` and paste them, never type viewports or user agents by hand.
+- Images in a ready-wait: use `BasePage.expectImagesLoaded(locator, count)`. It requires `complete` and
+  `naturalWidth > 0`, so a broken (404) image fails instead of ending up in a baseline.
 - Masks live in the page object as a `dynamicMasks: Locator[]` getter (only `Math.random` values and catalogue
   data). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
 - Before committing a new or changed baseline, run the `vrt-baseline-stability` skill on its spec. Passing
@@ -269,3 +337,14 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Code-review fixes: About heading text check, read-only `STAT_VALUES`, home testimonial scoped to `testimonial-timestamp`, analysis file names keep milliseconds. Documented the About clock exception, the frozen-baseline check and the About locator gap.
 - 2026-11-29: About baseline pinned to a fixed date via new `BasePage.fixDate()`: the footer year came from the real date and would have broken the baseline on 2027-01-01 (found by `vrt-baseline-stability`).
 - 2026-11-29: Studio page VRT tests (`StudioPage`, `studio.spec.ts`: full page, KPI cards, payout + clock panels). `freezeClock()` freezes payout countdown, "updated Xs ago" and studio clock (unmasked). Masks from `vrt-mask-analysis`: session, revenue, viewers, conversion and the live sales feed are random from the first render (pausing timers does not help), top sale is catalogue data. Judged stable by `vrt-baseline-stability` (60/60 runs + timing probe). `/studio` has no link in the UI, so tests navigate directly.
+- 2026-11-29: Three projects `desktop-light`, `desktop-dark`, `mobile-light` (Pixel 7) replace `chromium`. Baselines moved to `baselines/<project>/<spec>/<name>.png` (desktop-light = old chromium, byte-identical, except `home.png`, which was regenerated when the featured prices got masked, see the next entry); dark and mobile baselines added. Run output per project in `test-results/<project>/`. Analysis tooling and skills include the project (`<project> › <spec> › <snapshot>`).
+- 2026-11-29: More home VRT tests (hero, featured artworks, testimonials, header, footer) in all three projects; featured artwork prices masked (should_mask from `vrt-mask-analysis`). Web fonts vendored into `fixtures/fonts/` and served by `BasePage.pinWebFonts()`: Google Fonts returned varying font files and made mobile (and later desktop) snapshots flaky. Suite now 780/780 over 10x serial + 10x parallel.
+- 2026-11-29: Added `responsive-diff-analyzer` skill + `scripts/responsive-audit.mjs`: compares mobile-light with desktop snapshots, classifies each difference as responsive or bug, and checks WCAG 2.2 (reflow at 320px, contrast, target size, alt). Output `{ responsive_correct, issues }`.
+- 2026-11-29: Added `dark-mode-audit` skill: vision-estimated WCAG AA pre-check of desktop-dark vs desktop-light (text contrast, icon/logo visibility, link distinguishability, focus rings captured via MCP). Output `{ wcag_aa_pass, violations }`, explicitly not proof of compliance.
+- 2026-11-29: `vrt-mask-analysis` gained a mandatory visual mask check (step 5b): masked full-page screenshots in all three projects, reviewed by eye before the JSON is written.
+- 2026-11-29: Code-review fixes: shared `src/support/environment.mts` (config, BasePage and scripts no longer duplicate device options or font routing); font pinning fails loudly on an unexpected CSS URL or missing font file; `fonts:vendor` stages downloads and keeps fixtures on failure; image ready-waits require `naturalWidth > 0`; skill probes pin fonts and use printed project options (Pixel 7 is 412×839, not 915); audit script handles nested routes and spec paths.
+- 2026-11-29: Added `aria-migration-assistant` to compare before and after accessibility trees and report semantic changes, screen-reader impact, and a migration verdict. Reports are saved to `analysis-json/aria-migration-assistant/`.
+- 2026-11-29: Added English, Polish, and German desktop-light projects for `/payouts`, with a separate screenshot and accessibility baseline per locale. The Payouts screenshot captures the live date and reference while the page is under review.
+- 2026-11-29: Added `i18n-layout-audit` to review localized text layout with Playwright MCP and explain which issues a pixel diff would catch.
+- 2026-11-29: Added `i18n-aria-audit` to compare accessibility structure between locales and verify native control fixes with exact YAML and keyboard evidence.
+- 2026-11-29: Marked known Payouts bugs with individual `test.fixme` cases, added a native button and Tab contract for Export, and excluded `@aria` tests from screenshot updates.

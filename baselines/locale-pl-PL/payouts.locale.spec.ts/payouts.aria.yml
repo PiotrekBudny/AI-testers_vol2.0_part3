@@ -4,8 +4,16 @@
     - button "Przegląd"
     - button "Metody"
     - button "Historia"
+  - paragraph: Dostępne środki
+  - paragraph: 4823,50 zł
+  - paragraph: Oczekuje na rozliczenie
+  - paragraph: Następna wypłata
+  - paragraph: dnia 20 stycznia 2026
   - heading "Dane odbiorcy" [level=2]
   - term: NIP
+  - definition: DE812305078
   - term: Numer rachunku
+  - definition: DE89 3704 0044 0532 0130 00
   - term: Kraj
+  - definition: Niemcy
   - button "Zapisz ustawienia"

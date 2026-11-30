@@ -4,8 +4,16 @@
     - button "Overview"
     - button "Methods"
     - button "History"
+  - paragraph: Available balance
+  - paragraph: $4,823.50
+  - paragraph: Pending clearance
+  - paragraph: Next payout
+  - paragraph: on January 20, 2026
   - heading "Recipient information" [level=2]
   - term: Tax ID
+  - definition: DE812305078
   - term: Account number
+  - definition: DE89 3704 0044 0532 0130 00
   - term: Country
+  - definition: Germany
   - button "Save settings"

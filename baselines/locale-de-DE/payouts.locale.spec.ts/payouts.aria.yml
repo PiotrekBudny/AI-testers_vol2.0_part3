@@ -4,8 +4,16 @@
     - button "Übersicht"
     - button "Zahlungsmethoden"
     - button "Auszahlungsverlauf"
+  - paragraph: Verfügbares Guthaben
+  - paragraph: 4.823,50 €
+  - paragraph: /.+/
+  - paragraph: Nächste Auszahlung
+  - paragraph: am 20. Januar 2026
   - heading "Zahlungsempfängerinformationen" [level=2]
   - term: Steueridentifikationsnummer
+  - definition: DE812305078
   - term: Internationale Bankkontonummer
+  - definition: DE89 3704 0044 0532 0130 00
   - term: Land
+  - definition: Deutschland
   - button "Auszahlungseinstellungen speichern"

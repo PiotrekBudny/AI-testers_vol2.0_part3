@@ -112,6 +112,8 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/vrt-mock-factory/         # deterministic TypeScript factory for a view's mocked API data, saved to src/mocks/
                                          # after a determinism review (scripts/determinism-check.mjs in the skill)
 .claude/skills/page-object-review/       # SOLID review of a page object and its specs: JSON verdict, review only
+.claude/skills/skill-trigger-review/     # reviews a skill's description: misfires on neighbouring tasks, trigger phrases,
+                                         # rewritten description; review only
 ```
 
 ## VRT results analysis (Claude Code)
@@ -409,3 +411,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: Page objects now come from Playwright fixtures (`src/fixtures/test.ts`, with an `expectedCards` option); specs no longer call `new`. `page-object-review` treats `new XPage(page)` outside the fixtures file as a DIP violation.
 - 2026-11-30: With 0 expected cards, `GalleryPage` now waits for the empty-gallery message, so a loading view no longer counts as ready.
 - 2026-11-30: `gallery-artworks.png` allows `threshold: 0.03` (agreed with the user) for a rare second rendering of the footer logo.
+- 2026-11-30: Added `skill-trigger-review` skill: checks whether a skill's description can fire on masking, thresholds, Page Objects or other neighbouring work, and returns `{ specific_enough, would_misfire_on, trigger_phrases, improved_description }`. A skill's own job doesn't count as a misfire. Reports are saved to `analysis-json/skill-trigger-review/`.

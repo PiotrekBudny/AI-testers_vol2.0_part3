@@ -1,6 +1,6 @@
 ---
 name: page-object-review
-description: Review a Playwright page object, and the specs that use it, for SOLID violations (SRP, OCP, DIP). Checks locators and actions and how they are used, that specs get page objects from test.extend fixtures instead of creating them with new, assertions leaked into page objects, duplicated locators, brittle or raw CSS selectors, and test data that belongs in a factory. Returns a JSON verdict that is approve only when there are no violations. Use whenever someone asks to review, audit or check a page object, page class, locators, page actions, POM design, SOLID or fixtures, including "is this page object any good" and reviews of a newly added or changed page object, even if they don't mention SOLID. Review only, it doesn't change code.
+description: Review a Playwright page object and the specs that use it for SOLID violations, including page object creation outside test.extend, leaked assertions, duplicated or brittle locators and inline test data, and return a JSON verdict without changing code. Use for "review this page object", "page object SOLID review", "audit POM design", "check page object locators" or "review page object fixtures". NOT for writing or changing Page Objects, SOLID reviews of other code, checking mock data or font fixtures, masking or thresholds.
 ---
 
 # Page object review

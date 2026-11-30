@@ -1,6 +1,6 @@
 ---
 name: vrt-baseline-stability
-description: Judge whether a VRT spec's baseline is stable enough to keep as a baseline. Runs the spec many times (serial and parallel), then probes the page with Playwright MCP under the spec's own conditions (clock, masks, viewport) at different moments and in fresh contexts, to catch flakiness that fast runs hide. Returns { stable, flaky_elements, recommendation }. Use when a baseline is new or changed, when a VRT test is suspected flaky, or before committing baselines.
+description: Judge whether a VRT spec's baselines are stable through serial and parallel repeat runs and a Playwright MCP timing probe, and return { stable, flaky_elements, recommendation }. Use for "check baseline stability", "is this baseline stable", "VRT spec flakiness check" or "verify baselines before commit", including a new or changed baseline. NOT for masking requests, analysing failed VRT runs, fixing flaky tests or updating baselines, thresholds or Page Objects.
 ---
 
 # VRT baseline stability

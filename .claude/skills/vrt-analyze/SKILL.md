@@ -1,6 +1,6 @@
 ---
 name: vrt-analyze
-description: Analyse failed visual regression (VRT) snapshots from the last Playwright run. Compares baseline, actual and diff images and rates each failure by severity and action. Use when the user wants VRT results/diffs analysed, or after a test run once the user has said yes to analysis.
+description: Analyse the failed screenshot snapshots from the last Playwright run by comparing baseline, actual and diff images, and rate each with severity, action, root cause and recommendation. Use for "analyse the VRT results", "analyse the screenshot diffs", "rate the visual failures" or "VRT failure verdict", and when the user says yes to the offer to analyse a test run. NOT for masking requests, choosing or changing thresholds, fixing failed tests or updating baselines, flakiness checks across repeated runs, or Page Objects.
 ---
 
 # VRT results analysis

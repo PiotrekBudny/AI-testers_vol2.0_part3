@@ -1,6 +1,6 @@
 ---
 name: vrt-mock-factory
-description: Generate a deterministic TypeScript mock data factory that feeds a mocked API in a visual regression test, so toHaveScreenshot sees identical data on every run. Analyses the target view first (route, page object, network calls, rendering code) to find out which data it needs, then runs a determinism review (hidden randomness, time or environment dependence), saves the factory to src/mocks/ only if the review passes, and returns the TypeScript code block (interface + factory with every value hardcoded), a one-line determinism test and the JSON review report. Also use it to review an existing mock factory for determinism. Use whenever someone asks for mock data, fixtures, a data factory, stubbed or frozen API responses, or page.route data for a view or VRT test, or wants to stop API data from making screenshots flaky, even if they don't say "factory".
+description: Generate or review a deterministic TypeScript data factory for the successful API responses a view receives in visual regression tests, saving a generated factory to src/mocks/ only after it passes a determinism review. Use for "mock data factory", "mock data for a VRT test", "deterministic seed data for a mocked API", "API mock fixture data", "freeze API response data" or "mock factory determinism review". NOT for masking or other screenshot flakiness fixes, thresholds, Page Objects or Playwright fixtures, wiring mocks into specs, or mocking API error responses.
 ---
 
 # VRT mock data factory

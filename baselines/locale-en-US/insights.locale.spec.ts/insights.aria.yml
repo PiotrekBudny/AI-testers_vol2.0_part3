@@ -1,0 +1,64 @@
+- main:
+  - /children: deep-equal
+  - heading "Creator insights" [level=1]
+  - text: "/Job: [0-9A-F]+/"
+  - paragraph: How your work performed in the selected period.
+  - group "Insights filters":
+    - text: Category
+    - combobox "Category":
+      - option "All categories" [selected]
+    - text: Range
+    - combobox "Range":
+      - option "Last 30 days" [selected]
+      - option "Last 90 days"
+    - button "Apply filters"
+  - paragraph: Total revenue
+  - paragraph: $1,704.00
+  - paragraph: Total views
+  - paragraph: 19,270
+  - paragraph: Reporting period
+  - paragraph: Dec 16, 2025 – Jan 15, 2026
+  - paragraph: Generated 10:00:00 AM
+  - paragraph: Revenue overview
+  - paragraph: 6 artworks generated revenue in this period.
+  - heading "Views by artwork" [level=2]
+  - img "Views per artwork"
+  - heading "Performance by artwork" [level=2]
+  - table:
+    - rowgroup:
+      - row "Artwork Views Favorites Revenue":
+        - columnheader "Artwork"
+        - columnheader "Views"
+        - columnheader "Favorites"
+        - columnheader "Revenue"
+    - rowgroup:
+      - row "Neon Horizon 5,120 335 $1,245.00":
+        - cell "Neon Horizon"
+        - cell "5,120"
+        - cell "335"
+        - cell "$1,245.00"
+      - row "Chromatic Drift 4,230 285 $145.00":
+        - cell "Chromatic Drift"
+        - cell "4,230"
+        - cell "285"
+        - cell "$145.00"
+      - row "Silent Harbour at First Light, Seen from the Old Northern Breakwater 3,480 198 $78.00":
+        - cell "Silent Harbour at First Light, Seen from the Old Northern Breakwater"
+        - cell "3,480"
+        - cell "198"
+        - cell "$78.00"
+      - row "Paper Lanterns 2,760 178 $63.00":
+        - cell "Paper Lanterns"
+        - cell "2,760"
+        - cell "178"
+        - cell "$63.00"
+      - row "Iron Bloom 2,150 140 $119.00":
+        - cell "Iron Bloom"
+        - cell "2,150"
+        - cell "140"
+        - cell "$119.00"
+      - row "Dust and Gold 1,530 97 $54.00":
+        - cell "Dust and Gold"
+        - cell "1,530"
+        - cell "97"
+        - cell "$54.00"

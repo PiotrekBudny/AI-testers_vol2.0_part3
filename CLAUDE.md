@@ -69,8 +69,11 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 
 ```
 src/pages/          # page objects: BasePage + one class per page
+src/fixtures/test.ts  # Playwright fixtures that provide the page objects to specs
 src/support/environment.mts  # shared test environment: fixed time, project device options, font pinning
-src/mocks/          # hardcoded mock API data factories, such as artworkMocks.ts (GET /api/artworks)
+src/pages/components/  # shared page parts used by page objects: LiveWidgets, LanguagePicker
+src/mocks/          # hardcoded test data: API mock factories (artworkMocks.ts for GET /api/artworks),
+                    # API route helpers (mockArtworksApi.ts) and expected content (aboutContent.ts, payoutCopy.ts)
 tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
   desktop-light/      # one folder per project, then <spec file>/<name>.png
@@ -248,7 +251,23 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     (counters, images, etc.) and call `super.waitForReady()` first.
   - `freezeClock(time = BasePage.FIXED_TIME)` installs and pauses Playwright's clock. Call it before `goto()`.
   - `fixDate(time = BasePage.FIXED_TIME)` only pins `Date` (`setFixedTime`); timers keep running. Call it before `goto()`.
-- Locators are getters on the page class. Specs don't build their own page locators.
+- Locators are getters on the page class. Specs don't build their own page locators. `main` and the level-1 `heading` live in `BasePage`.
+- A page part that appears on several pages is a component class in `src/pages/components/`. It receives `page` in
+  its constructor and doesn't extend `BasePage`. `LiveWidgets` (countdown, visitor counter) is used inside
+  `HomePage` and `LivePage`. `LanguagePicker` is exposed as `PayoutsPage.languagePicker`.
+  - `LanguagePicker.select(index)` is positional (English, Polski, Deutsch) because the buttons have no test ids.
+    Specs assert the translated heading right after it, so a reordered picker fails clearly. It was checked on
+    the desktop layout only. Ask the app team for `language-en`, `language-pl` and `language-de`.
+  - `GalleryPage.nextPage` is the last button in the pagination for the same reason. Assert its text with
+    `toHaveText`. Ask for `gallery-next`.
+- Test data stays out of page objects and specs. API mock factories, API route helpers (call them with `page`
+  before `goto()`) and expected content live in `src/mocks/`. A page object that needs data for its ready wait
+  takes it as an optional constructor argument with a default (`AboutPage` content, `GalleryPage` expected card
+  count).
+  - With 0 expected cards, `GalleryPage.waitForReady()` also waits for `emptyMessage`, the only paragraph in
+    `main` once the empty view has rendered (a zero card count alone is also true while loading). It has no test
+    id; ask for `gallery-empty`. The app shows the same message when `/api/artworks` fails (checked with a 500),
+    so this wait can't tell an error from an empty gallery. An empty-state test must mock the response.
 - Locator priority (check the live app with Playwright MCP for `data-testid` first):
   1. `getByTestId(...)`, or CSS scoped under a test id (`getByTestId('bid-ticker').locator('p:not(:first-child)')`,
      `board.locator('div:has(> [data-testid="bid-ticker"])')`)
@@ -262,14 +281,24 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
   `article` on the page (breaks if another article appears). The only alternatives are name-based locators,
   which are not allowed. `waitForReady()` checks the heading text so a wrong page fails clearly. Ask the app team
   for test ids on the About sections, stat values and team cards, then switch to them.
-- Specs create page objects directly (`new AboutPage(page)`), call `goto()`, then assert. Snapshot assertions
-  (`toHaveScreenshot`) stay in the spec.
-- Custom Playwright fixtures exposing page objects: **not yet. The user will advise.** Don't add fixtures until they do.
+- Specs get page objects from Playwright fixtures and **never create them with `new`**. Import `test` and
+  `expect` from `src/fixtures/test.ts`. It's the only place that calls `new XPage(page)`.
+  - Fixtures are named after the page (`homePage`, `aboutPage`, `livePage`, `studioPage`, `galleryPage`,
+    `payoutsPage`). A new page object gets a fixture in the same change.
+  - A fixture only builds the page object. Clock setup, mocks, `goto()` and assertions stay in the spec, because
+    they differ between tests and their order matters (clock and mocks before `goto()`).
+  - A constructor value that tests need to vary is an option fixture: `test.use({ expectedCards: 0 })` changes
+    how many cards `galleryPage` waits for.
+- Specs call `goto()`, then assert. Snapshot assertions (`toHaveScreenshot`) stay in the spec.
 
 ```ts
-const aboutPage = new AboutPage(page);
-await aboutPage.goto();
-await expect(page).toHaveScreenshot('about.png', { fullPage: true });
+import { expect, test } from '../src/fixtures/test';
+
+test('about page matches baseline', async ({ page, aboutPage }) => {
+  await aboutPage.fixDate();
+  await aboutPage.goto();
+  await expect(page).toHaveScreenshot('about.png', { fullPage: true });
+});
 ```
 
 ## Git
@@ -365,3 +394,7 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: `vrt-mock-factory` now always saves the checked factory to `src/mocks/<item>Mocks.ts` and updates this file. It asks before overwriting a factory that something imports.
 - 2026-11-30: `vrt-mock-factory` gained a mandatory determinism review before saving (read-through, search, and `scripts/determinism-check.mjs`: blocked randomness/clock/locale/network calls and machine-setting reads, byte-identical output across two processes with different time zones, no shared state). It saves a `{ deterministic, violations, unit_test }` report to `analysis-json/vrt-mock-factory/` and saves the factory only when the report passes.
 - 2026-11-30: Gallery screenshot test in `gallery.visual.spec.ts` (`gallery-artworks.png`, all three projects): `/api/artworks` mocked with `createArtworkMocks()` through `GalleryPage.mockArtworks()`, date fixed with `fixDate()`, no masks. `GalleryPage.waitForReady()` now waits for the six card images, also for the ARIA test, which still uses the real API.
+- 2026-11-30: Fixed all `page-object-review` findings: `main` moved to `BasePage`, shared `LiveWidgets` and `LanguagePicker` components, unused locators removed, API mocking and expected content moved to `src/mocks/`, configurable `GalleryPage` card count, and no more name or text locators in page objects.
+- 2026-11-30: Moved the level-1 `heading` getter from three page objects into `BasePage` (second `page-object-review` pass).
+- 2026-11-30: Page objects now come from Playwright fixtures (`src/fixtures/test.ts`, with an `expectedCards` option); specs no longer call `new`. `page-object-review` treats `new XPage(page)` outside the fixtures file as a DIP violation.
+- 2026-11-30: With 0 expected cards, `GalleryPage` now waits for the empty-gallery message, so a loading view no longer counts as ready.

@@ -1,0 +1,44 @@
+import { test as base } from '@playwright/test';
+import { AboutPage } from '../pages/AboutPage';
+import { GalleryPage } from '../pages/GalleryPage';
+import { HomePage } from '../pages/HomePage';
+import { LivePage } from '../pages/LivePage';
+import { PayoutsPage } from '../pages/PayoutsPage';
+import { StudioPage } from '../pages/StudioPage';
+
+interface PageObjectOptions {
+  expectedCards: number;
+}
+
+interface PageObjects {
+  aboutPage: AboutPage;
+  galleryPage: GalleryPage;
+  homePage: HomePage;
+  livePage: LivePage;
+  payoutsPage: PayoutsPage;
+  studioPage: StudioPage;
+}
+
+export const test = base.extend<PageObjects & PageObjectOptions>({
+  expectedCards: [GalleryPage.PAGE_SIZE, { option: true }],
+  aboutPage: async ({ page }, use) => {
+    await use(new AboutPage(page));
+  },
+  galleryPage: async ({ page, expectedCards }, use) => {
+    await use(new GalleryPage(page, expectedCards));
+  },
+  homePage: async ({ page }, use) => {
+    await use(new HomePage(page));
+  },
+  livePage: async ({ page }, use) => {
+    await use(new LivePage(page));
+  },
+  payoutsPage: async ({ page }, use) => {
+    await use(new PayoutsPage(page));
+  },
+  studioPage: async ({ page }, use) => {
+    await use(new StudioPage(page));
+  },
+});
+
+export { expect } from '@playwright/test';

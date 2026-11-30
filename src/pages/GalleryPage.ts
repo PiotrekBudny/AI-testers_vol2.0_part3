@@ -1,5 +1,4 @@
-import type { Locator } from '@playwright/test';
-import type { ArtworkMock } from '../mocks/artworkMocks';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { BasePage } from './BasePage';
 
 export class GalleryPage extends BasePage {
@@ -7,8 +6,11 @@ export class GalleryPage extends BasePage {
 
   static readonly PAGE_SIZE = 6;
 
-  get main(): Locator {
-    return this.page.getByRole('main');
+  constructor(
+    page: Page,
+    private readonly expectedCards: number = GalleryPage.PAGE_SIZE,
+  ) {
+    super(page);
   }
 
   get artworkCards(): Locator {
@@ -24,15 +26,18 @@ export class GalleryPage extends BasePage {
   }
 
   get nextPage(): Locator {
-    return this.main.getByRole('navigation', { name: 'Pagination' }).getByRole('button', { name: 'Next' });
+    return this.main.getByRole('navigation').getByRole('button').last();
   }
 
-  async mockArtworks(artworks: ArtworkMock[]): Promise<void> {
-    await this.page.route('**/api/artworks', (route) => route.fulfill({ json: artworks }));
+  get emptyMessage(): Locator {
+    return this.main.getByRole('paragraph');
   }
 
   override async waitForReady(): Promise<void> {
     await super.waitForReady();
-    await this.expectImagesLoaded(this.artworkImages, GalleryPage.PAGE_SIZE);
+    if (this.expectedCards === 0) {
+      await expect(this.emptyMessage).toBeVisible();
+    }
+    await this.expectImagesLoaded(this.artworkImages, this.expectedCards);
   }
 }

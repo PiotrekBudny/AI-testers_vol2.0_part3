@@ -1,16 +1,11 @@
 import type { Locator } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { LanguagePicker } from './components/LanguagePicker';
 
 export class PayoutsPage extends BasePage {
   readonly path = '/payouts';
 
-  get main(): Locator {
-    return this.page.getByRole('main');
-  }
-
-  get heading(): Locator {
-    return this.main.getByRole('heading', { level: 1 });
-  }
+  readonly languagePicker = new LanguagePicker(this.page);
 
   get document(): Locator {
     return this.page.locator('html');
@@ -30,9 +25,5 @@ export class PayoutsPage extends BasePage {
 
   get saveButton(): Locator {
     return this.main.getByTestId('payouts-submit');
-  }
-
-  async selectLanguage(label: string): Promise<void> {
-    await this.page.getByRole('button', { name: label, exact: true }).click();
   }
 }

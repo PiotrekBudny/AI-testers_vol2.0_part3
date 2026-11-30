@@ -10,6 +10,14 @@ export abstract class BasePage {
 
   constructor(readonly page: Page) {}
 
+  get main(): Locator {
+    return this.page.getByRole('main');
+  }
+
+  get heading(): Locator {
+    return this.main.getByRole('heading', { level: 1 });
+  }
+
   async freezeClock(time: Date = BasePage.FIXED_TIME): Promise<void> {
     await this.page.clock.install({ time });
     await this.page.clock.pauseAt(time);

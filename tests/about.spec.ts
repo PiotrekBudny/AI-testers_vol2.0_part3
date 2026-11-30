@@ -1,11 +1,7 @@
-import { expect, test } from '@playwright/test';
-import { AboutPage } from '../src/pages/AboutPage';
+import { expect, test } from '../src/fixtures/test';
 
 test.describe('About page', () => {
-  let aboutPage: AboutPage;
-
-  test.beforeEach(async ({ page }) => {
-    aboutPage = new AboutPage(page);
+  test.beforeEach(async ({ aboutPage }) => {
     await aboutPage.fixDate();
     await aboutPage.goto();
   });
@@ -14,7 +10,7 @@ test.describe('About page', () => {
     await expect(page).toHaveScreenshot('about.png', { fullPage: true });
   });
 
-  test('main landmark matches baseline', async () => {
+  test('main landmark matches baseline', async ({ aboutPage }) => {
     await expect(aboutPage.main).toHaveScreenshot('about-main.png');
   });
 });

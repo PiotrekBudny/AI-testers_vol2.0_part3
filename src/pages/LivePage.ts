@@ -1,15 +1,14 @@
 import { expect, type Locator } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { LiveWidgets } from './components/LiveWidgets';
 
 export class LivePage extends BasePage {
   readonly path = '/live';
 
+  private readonly widgets = new LiveWidgets(this.page);
+
   get board(): Locator {
     return this.page.getByTestId('live-board');
-  }
-
-  get heading(): Locator {
-    return this.board.getByRole('heading', { level: 1 });
   }
 
   get livePulse(): Locator {
@@ -24,17 +23,13 @@ export class LivePage extends BasePage {
     return this.board.locator(':scope > div:has([data-testid="countdown-timer"])');
   }
 
-  get countdown(): Locator {
-    return this.page.getByTestId('countdown-timer');
-  }
-
   get dynamicMasks(): Locator[] {
     return [
       this.page.getByTestId('bid-ticker').locator('p:not(:first-child)'),
       this.page.getByTestId('online-now').locator('p:last-child'),
       this.page.getByTestId('server-latency').locator('p:last-child'),
       this.page.getByTestId('session-id').locator('p:last-child'),
-      this.page.getByTestId('live-counter').locator(':scope > span:nth-of-type(2)'),
+      this.widgets.liveCounterValue,
       this.page.getByTestId('floor-price').locator('p:last-child'),
     ];
   }
@@ -43,6 +38,6 @@ export class LivePage extends BasePage {
     await super.waitForReady();
     await expect(this.board).toBeVisible();
     await expect(this.livePulse).toBeVisible();
-    await expect(this.countdown).toBeVisible();
+    await expect(this.widgets.countdown).toBeVisible();
   }
 }

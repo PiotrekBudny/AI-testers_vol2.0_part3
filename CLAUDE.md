@@ -105,6 +105,8 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/aria-migration-assistant/ # compares before and after accessibility-tree YAML snapshots
 .claude/skills/i18n-layout-audit/        # checks text reflow, clipping, and overlap across locale baselines
 .claude/skills/i18n-aria-audit/          # compares locale accessibility trees and verifies native action controls
+.claude/skills/vrt-mock-factory/         # deterministic TypeScript factory for a view's mocked API data, saved to src/mocks/
+                                         # after a determinism review (scripts/determinism-check.mjs in the skill)
 ```
 
 ## VRT results analysis (Claude Code)
@@ -357,3 +359,6 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Marked known Payouts bugs with individual `test.fixme` cases, added a native button and Tab contract for Export, and excluded `@aria` tests from screenshot updates.
 - 2026-11-30: Closed Payouts coverage gaps from code review: screenshot test re-enabled (`fixDate()` + reference mask), balance and recipient values added to the ARIA baselines, active Export presence check, and a per-locale pending status assertion by test id instead of an English text absence check.
 - 2026-11-30: `responsive-audit.mjs` maps `.locale`/`.visual` spec names to their page route and fails on an error response or a page without `<main>` (unknown routes return HTTP 200). `vendor-fonts.mjs` restores the old fonts when the folder swap fails.
+- 2026-11-30: Added `vrt-mock-factory` skill: analyses a view (network calls, response shape, rendering) and returns one TypeScript block (interface + `slice(count)` factory, every value hardcoded) plus a one-line `toEqual` determinism check. It stops for views without API calls.
+- 2026-11-30: `vrt-mock-factory` now always saves the checked factory to `src/mocks/<item>Mocks.ts` and updates this file. It asks before overwriting a factory that something imports.
+- 2026-11-30: `vrt-mock-factory` gained a mandatory determinism review before saving (read-through, search, and `scripts/determinism-check.mjs`: blocked randomness/clock/locale/network calls and machine-setting reads, byte-identical output across two processes with different time zones, no shared state). It saves a `{ deterministic, violations, unit_test }` report to `analysis-json/vrt-mock-factory/` and saves the factory only when the report passes.

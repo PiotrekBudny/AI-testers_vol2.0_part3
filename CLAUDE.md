@@ -111,6 +111,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/i18n-aria-audit/          # compares locale accessibility trees and verifies native action controls
 .claude/skills/vrt-mock-factory/         # deterministic TypeScript factory for a view's mocked API data, saved to src/mocks/
                                          # after a determinism review (scripts/determinism-check.mjs in the skill)
+.claude/skills/page-object-review/       # SOLID review of a page object and its specs: JSON verdict, review only
 ```
 
 ## VRT results analysis (Claude Code)
@@ -402,6 +403,7 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: `vrt-mock-factory` now always saves the checked factory to `src/mocks/<item>Mocks.ts` and updates this file. It asks before overwriting a factory that something imports.
 - 2026-11-30: `vrt-mock-factory` gained a mandatory determinism review before saving (read-through, search, and `scripts/determinism-check.mjs`: blocked randomness/clock/locale/network calls and machine-setting reads, byte-identical output across two processes with different time zones, no shared state). It saves a `{ deterministic, violations, unit_test }` report to `analysis-json/vrt-mock-factory/` and saves the factory only when the report passes.
 - 2026-11-30: Gallery screenshot test in `gallery.visual.spec.ts` (`gallery-artworks.png`, all three projects): `/api/artworks` mocked with `createArtworkMocks()` through `GalleryPage.mockArtworks()`, date fixed with `fixDate()`, no masks. `GalleryPage.waitForReady()` now waits for the six card images, also for the ARIA test, which still uses the real API.
+- 2026-11-30: Added `page-object-review` skill: reviews one page object with its specs for SRP/OCP/DIP violations (page objects provided by `test.extend`, locator and action usage, leaked assertions, duplication, brittle selectors checked on the live DOM, test data outside factories). Approves only with no violations; reports go to `analysis-json/page-object-review/`.
 - 2026-11-30: Fixed all `page-object-review` findings: `main` moved to `BasePage`, shared `LiveWidgets` and `LanguagePicker` components, unused locators removed, API mocking and expected content moved to `src/mocks/`, configurable `GalleryPage` card count, and no more name or text locators in page objects.
 - 2026-11-30: Moved the level-1 `heading` getter from three page objects into `BasePage` (second `page-object-review` pass).
 - 2026-11-30: Page objects now come from Playwright fixtures (`src/fixtures/test.ts`, with an `expectedCards` option); specs no longer call `new`. `page-object-review` treats `new XPage(page)` outside the fixtures file as a DIP violation.

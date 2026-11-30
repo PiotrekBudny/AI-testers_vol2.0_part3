@@ -1,6 +1,6 @@
 ---
 name: i18n-aria-audit
-description: Compare the accessibility-tree structure of a view across two locales, identify action controls exposed as text, and verify native HTML fixes with Playwright MCP. Use to review localized ARIA snapshots or explain semantic defects that a screenshot comparison misses.
+description: Compare a view's accessibility-tree structure across two locales, identify action controls exposed as text, and verify native HTML fixes with Playwright MCP without changing the app. Use for "i18n ARIA audit", "compare ARIA snapshots across locales", "locale accessibility tree comparison" or "localized action exposed as text". NOT for before and after migration verdicts for one view, writing ARIA snapshot tests or updating ARIA baselines, masking, thresholds or Page Objects.
 ---
 
 # i18n ARIA audit

@@ -1,6 +1,6 @@
 ---
 name: dark-mode-audit
-description: Pre-check a page's dark mode against WCAG AA by comparing its desktop-dark screenshots with the desktop-light variant. Estimates text contrast visually, checks icon/logo visibility on dark backgrounds, link distinguishability and focus-ring visibility (captured by tabbing through the page with Playwright MCP). Returns { wcag_aa_pass, violations }. A vision-based pre-check, not proof of compliance. Use when asked to audit dark mode, dark theme contrast or dark-mode accessibility.
+description: Audit a page's dark mode against WCAG AA by visually comparing its desktop-dark and desktop-light screenshots, estimating text contrast and checking icon and logo visibility, link distinguishability and focus rings, then return { wcag_aa_pass, violations } as a pre-check that is not proof of compliance. Use for "dark mode audit", "audit dark theme contrast", "dark mode accessibility pre-check" or "check dark mode focus rings". NOT for fixing dark mode styles, measured WCAG compliance checks, masking, thresholds or Page Objects.
 ---
 
 # Dark mode audit (WCAG AA pre-check)

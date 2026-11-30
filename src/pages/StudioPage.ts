@@ -8,10 +8,6 @@ export class StudioPage extends BasePage {
     return this.page.getByTestId('studio-dashboard');
   }
 
-  get heading(): Locator {
-    return this.dashboard.getByRole('heading', { level: 1 });
-  }
-
   get pulse(): Locator {
     return this.page.getByTestId('studio-pulse');
   }

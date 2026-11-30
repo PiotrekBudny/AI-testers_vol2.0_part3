@@ -31,8 +31,39 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
   `locale-en-US`, `locale-pl-PL`, and `locale-de-DE` use the desktop-light profile with their own browser locale.
   Payouts also selects the app language through its visible language picker.
   Run them together with `npx playwright test payouts`.
-- Payouts tracks the known Export keyboard defect, document language mismatch, untranslated German status,
-  and unstable screenshot in separate `test.fixme` cases with `bug` annotations. Its other locale checks run normally.
+- Payouts tracks the known Export keyboard defect, document language mismatch and untranslated German status
+  in separate `test.fixme` cases with `bug` annotations. Its other locale checks run normally, including the
+  full-page screenshot.
+  - Payouts uses `fixDate()` (payout date and footer year follow the clock) and masks only the reference
+    (`Math.random`) through `PayoutsPage.dynamicMasks`.
+  - Export presence and the localized pending status are asserted by test id, apart from the ARIA snapshot.
+    The ARIA YAML covers the balance block and recipient values. German matches the status as any paragraph.
+  - The German screenshot baseline shows two app defects: the English status and a truncated Save label.
+- Insights (`/insights`, no link in the UI) has `insights.spec.ts` (three standard projects) and
+  `insights.locale.spec.ts` (three locales).
+  - `/api/insights` returns random counts, so every test mocks it with `createInsightMocks()` through
+    `mockInsightsApi()` and fixes the date with `fixDate()`. Only the job ID (`Math.random`) is masked. The mask
+    also covers the "Job:" label, which shares the text node, so both specs assert the label and ID format by text (the standard spec covers dark and mobile).
+  - Expected copy per locale is in `insightCopy.ts`. Revenue isn't asserted by text: the same amount shows as USD,
+    PLN or EUR without conversion, and it isn't confirmed that this is intended. The screenshots and ARIA baselines
+    record the current values.
+  - The `insights.aria.yml` files are hand-tightened: `/children: deep-equal`, exact values, and one quoted regex
+    for the job ID (`"/Job: [0-9A-F]+/"`; unquoted, the `: ` is invalid YAML). `--update-snapshots=changed` writes
+    the random job ID and loose number patterns back, so review and restore these after any refresh.
+  - `InsightsPage.waitForReady()` waits for the fonts and lays the two filter selects out again. A select first laid
+    out before the web font arrives keeps its text at a different position, even after `document.fonts.ready`
+    (1193 raw pixels; delaying the fonts by 300 ms reproduces it). 2 of 10 parallel `desktop-light` runs failed
+    without the step, and the first `desktop-dark` baseline had captured that stale state. Other pages with a
+    `<select>` can hit the same problem.
+  - Known defects with `test.fixme`: the range select and Apply filters do nothing (the category select also has
+    only "All categories"), dates and times follow the browser locale instead of the selected language,
+    `<html lang>` stays `en`, and pl-PL and de-DE scroll horizontally at 320px.
+  - Visible in the baselines: table columns almost touch on `mobile-light`, and several texts have low contrast
+    (muted "Generated" and job text, the "Apply filters" label, green revenue in light, faint select borders in
+    dark; the dark mode values are estimates).
+  - Reported only, no test: the shared header overflows at 768px (no baseline at that width) and the language
+    group's accessible name stays "Language" (shared header, outside the `main` ARIA scope).
+  - Not covered: loading, empty and API error states, and layouts at 320px and 768px.
 - Rendering defaults include locale `en-US`, timezone `UTC`, animations disabled, and caret hidden.
 
 ## Playwright MCP
@@ -63,7 +94,11 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 
 ```
 src/pages/          # page objects: BasePage + one class per page
+src/fixtures/test.ts  # Playwright fixtures that provide the page objects to specs
 src/support/environment.mts  # shared test environment: fixed time, project device options, font pinning
+src/pages/components/  # shared page parts used by page objects: LiveWidgets, LanguagePicker
+src/mocks/          # hardcoded test data: API mock factories (artworkMocks.ts, activityMocks.ts, insightMocks.ts),
+                    # API route helpers (mockArtworksApi.ts, mockActivityApi.ts, mockInsightsApi.ts) and expected content (aboutContent.ts, payoutCopy.ts, insightCopy.ts)
 tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
   desktop-light/      # one folder per project, then <spec file>/<name>.png
@@ -91,6 +126,7 @@ fixtures/fonts/                   # vendored web fonts (Inter, JetBrains Mono; S
 fixtures/font-licenses/           # license notices retained when font fixtures are refreshed
 .claude/settings.json             # project hooks (VRT post-test hook), committed
 .claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
+.claude/skills/create-vrt-suite/  # orchestrator: composes the skills below into a gated three-language VRT suite
 .claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
 .claude/skills/vrt-mask-analysis/ # decides what to mask on a page (MCP + clock/Math.random experiments)
 .claude/skills/vrt-baseline-stability/ # judges if a spec's baselines are stable (repeat runs + MCP timing probe)
@@ -99,7 +135,24 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/aria-migration-assistant/ # compares before and after accessibility-tree YAML snapshots
 .claude/skills/i18n-layout-audit/        # checks text reflow, clipping, and overlap across locale baselines
 .claude/skills/i18n-aria-audit/          # compares locale accessibility trees and verifies native action controls
+.claude/skills/vrt-mock-factory/         # deterministic TypeScript factory for a view's mocked API data, saved to src/mocks/
+                                         # after a determinism review (scripts/determinism-check.mjs in the skill)
+.claude/skills/page-object-review/       # SOLID review of a page object and its specs: JSON verdict, review only
+.claude/skills/skill-trigger-review/     # reviews a skill's description: misfires on neighbouring tasks, trigger phrases,
+                                         # rewritten description; review only
 ```
+
+## Building a suite (Claude Code)
+
+- `create-vrt-suite` builds or completes the suite for one view: a standard spec (`<view>.spec.ts`, three
+  projects) and a locale spec (`<view>.locale.spec.ts`, en-US, pl-PL, de-DE). It composes the other skills in
+  gated phases: mocks, masks, language audits, code, page object review, baselines, appearance audits, stability
+  and failure detection. `skill-trigger-review` isn't a phase. It's used when a skill description changes.
+- Failure detection injects temporary changes in the browser and requires the intended assertion to fail, then
+  restores the spec. Those runs use `--update-snapshots=none --reporter=list`.
+- The report goes to `analysis-json/create-vrt-suite/`. `dependable` requires every gate to be `pass` or
+  `not_applicable`.
+- A change to a composed skill's inputs, outputs or limits needs a check of the phase that uses it.
 
 ## VRT results analysis (Claude Code)
 
@@ -180,6 +233,14 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
 - Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only when the user agrees, and record why in the commit body.
+  - Only exception: `gallery-artworks.png` uses `threshold: 0.03` (`maxDiffPixels` stays 0; all three
+    projects). The footer logo (893×201 PNG shown at 106.6×24) has two renderings under parallel load on
+    `desktop-light`: 315 px over a zero threshold, at most 9/255 per channel, identical in both failed runs. A probe
+    with 6 parallel browsers hit it in 3 of 240 and 3 of 480 screenshots. Waiting for `img.decode()` didn't help
+    (4 of 480). The cause, likely Chromium's image downscaling, isn't confirmed. 0.025 still left 1 px.
+  - What it hides: faint colour changes on this screenshot, such as a page background going from `#f9fafb` to
+    `#f3f4f6` (checked). A changed price digit, a changed title letter and hidden footer text still fail
+    (checked). Other pages' screenshots stay at zero.
 - Because tolerance is zero, `npm run test:update` rewrites every screenshot baseline that differs at all. Review the diff before committing.
 - Time and timers: pages with clock- or timer-driven content call `await xPage.freezeClock()` **before**
   `goto()`. It runs `page.clock.install({ time })` + `page.clock.pauseAt(time)` with `BasePage.FIXED_TIME`.
@@ -191,7 +252,6 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     running, and `AboutPage.waitForReady()` waits for the final values.
   - Every full-page snapshot needs `fixDate()` or `freezeClock()`, even without visible time content: the footer
     shows `© <current year>` from the real date, so an unpinned baseline breaks every 1 January.
-    Payouts captures the live reference, payout date, and footer year pending baseline review.
   - Pausing before `goto()` also stops startup timers and `requestAnimationFrame`. When you add `freezeClock()`
     to a page, check that the frozen baseline looks like the real page (no element stuck mid-fade or missing).
     The home and live baselines were checked.
@@ -203,6 +263,8 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     can't stay hidden behind stale fixtures.
   - `npm run fonts:vendor` downloads into `fixtures/fonts.download/` and replaces `fixtures/fonts/` only when
     every file has arrived. On a network error it exits 1 and leaves the fixtures untouched.
+  - If the folder swap fails, the script restores the old `fixtures/fonts/`. A run that finds only
+    `fixtures/fonts.previous/` restores it before doing anything else.
   - Why: Google Fonts returns different font files for the same request (by User-Agent, client hints and CDN
     edge). On `mobile-light` it served two different Inter builds about 1 in 8 times, so fresh contexts flipped
     between two glyph renderings (2–121 px diffs on every glyph edge, 14–18 of 60 runs failing). Forwarding the
@@ -221,7 +283,11 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Images in a ready-wait: use `BasePage.expectImagesLoaded(locator, count)`. It requires `complete` and
   `naturalWidth > 0`, so a broken (404) image fails instead of ending up in a baseline.
 - Masks live in the page object as a `dynamicMasks: Locator[]` getter (only `Math.random` values and catalogue
-  data). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
+  data, plus the exception below). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
+  - Exception (agreed with the user): `ActivityPage.dynamicMasks` masks the footer logo. One of 30 parallel
+    runs differed by 510 px on `desktop-dark`, with the visible diff on that logo, likely the second rendering
+    described for `gallery-artworks.png` (cause not confirmed). The mask keeps zero tolerance everywhere else,
+    but a changed or broken footer logo no longer fails `activity.png`.
 - Before committing a new or changed baseline, run the `vrt-baseline-stability` skill on its spec. Passing
   repeat runs alone isn't enough.
 - **No comments in any file**: code, config, scripts, hooks, `.gitignore`/`.gitattributes`. Use clear names, and
@@ -238,7 +304,23 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     (counters, images, etc.) and call `super.waitForReady()` first.
   - `freezeClock(time = BasePage.FIXED_TIME)` installs and pauses Playwright's clock. Call it before `goto()`.
   - `fixDate(time = BasePage.FIXED_TIME)` only pins `Date` (`setFixedTime`); timers keep running. Call it before `goto()`.
-- Locators are getters on the page class. Specs don't build their own page locators.
+- Locators are getters on the page class. Specs don't build their own page locators. `document` (the `html` element), `main`, `footer` and the level-1 `heading` live in `BasePage`.
+- A page part that appears on several pages is a component class in `src/pages/components/`. It receives `page` in
+  its constructor and doesn't extend `BasePage`. `LiveWidgets` (countdown, visitor counter) is used inside
+  `HomePage` and `LivePage`. `LanguagePicker` is exposed as `PayoutsPage.languagePicker`.
+  - `LanguagePicker.select(index)` is positional (English, Polski, Deutsch) because the buttons have no test ids.
+    Specs assert the translated heading right after it, so a reordered picker fails clearly. It was checked on
+    the desktop layout only. Ask the app team for `language-en`, `language-pl` and `language-de`.
+  - `GalleryPage.nextPage` is the last button in the pagination for the same reason. Assert its text with
+    `toHaveText`. Ask for `gallery-next`.
+- Test data stays out of page objects and specs. API mock factories, API route helpers (call them with `page`
+  before `goto()`) and expected content live in `src/mocks/`. A page object that needs data for its ready wait
+  takes it as an optional constructor argument with a default (`AboutPage` content, `GalleryPage` expected card
+  count).
+  - With 0 expected cards, `GalleryPage.waitForReady()` also waits for `emptyMessage`, the only paragraph in
+    `main` once the empty view has rendered (a zero card count alone is also true while loading). It has no test
+    id; ask for `gallery-empty`. The app shows the same message when `/api/artworks` fails (checked with a 500),
+    so this wait can't tell an error from an empty gallery. An empty-state test must mock the response.
 - Locator priority (check the live app with Playwright MCP for `data-testid` first):
   1. `getByTestId(...)`, or CSS scoped under a test id (`getByTestId('bid-ticker').locator('p:not(:first-child)')`,
      `board.locator('div:has(> [data-testid="bid-ticker"])')`)
@@ -252,14 +334,24 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
   `article` on the page (breaks if another article appears). The only alternatives are name-based locators,
   which are not allowed. `waitForReady()` checks the heading text so a wrong page fails clearly. Ask the app team
   for test ids on the About sections, stat values and team cards, then switch to them.
-- Specs create page objects directly (`new AboutPage(page)`), call `goto()`, then assert. Snapshot assertions
-  (`toHaveScreenshot`) stay in the spec.
-- Custom Playwright fixtures exposing page objects: **not yet. The user will advise.** Don't add fixtures until they do.
+- Specs get page objects from Playwright fixtures and **never create them with `new`**. Import `test` and
+  `expect` from `src/fixtures/test.ts`. It's the only place that calls `new XPage(page)`.
+  - Fixtures are named after the page (`homePage`, `aboutPage`, `livePage`, `studioPage`, `galleryPage`,
+    `payoutsPage`, `activityPage`, `insightsPage`). A new page object gets a fixture in the same change.
+  - A fixture only builds the page object. Clock setup, mocks, `goto()` and assertions stay in the spec, because
+    they differ between tests and their order matters (clock and mocks before `goto()`).
+  - A constructor value that tests need to vary is an option fixture: `test.use({ expectedCards: 0 })` changes
+    how many cards `galleryPage` waits for.
+- Specs call `goto()`, then assert. Snapshot assertions (`toHaveScreenshot`) stay in the spec.
 
 ```ts
-const aboutPage = new AboutPage(page);
-await aboutPage.goto();
-await expect(page).toHaveScreenshot('about.png', { fullPage: true });
+import { expect, test } from '../src/fixtures/test';
+
+test('about page matches baseline', async ({ page, aboutPage }) => {
+  await aboutPage.fixDate();
+  await aboutPage.goto();
+  await expect(page).toHaveScreenshot('about.png', { fullPage: true });
+});
 ```
 
 ## Git
@@ -348,3 +440,23 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Added `i18n-layout-audit` to review localized text layout with Playwright MCP and explain which issues a pixel diff would catch.
 - 2026-11-29: Added `i18n-aria-audit` to compare accessibility structure between locales and verify native control fixes with exact YAML and keyboard evidence.
 - 2026-11-29: Marked known Payouts bugs with individual `test.fixme` cases, added a native button and Tab contract for Export, and excluded `@aria` tests from screenshot updates.
+- 2026-11-30: Closed Payouts coverage gaps from code review: screenshot test re-enabled (`fixDate()` + reference mask), balance and recipient values added to the ARIA baselines, active Export presence check, and a per-locale pending status assertion by test id instead of an English text absence check.
+- 2026-11-30: `responsive-audit.mjs` maps `.locale`/`.visual` spec names to their page route and fails on an error response or a page without `<main>` (unknown routes return HTTP 200). `vendor-fonts.mjs` restores the old fonts when the folder swap fails.
+- 2026-11-30: Added `vrt-mock-factory` skill: analyses a view (network calls, response shape, rendering) and returns one TypeScript block (interface + `slice(count)` factory, every value hardcoded) plus a one-line `toEqual` determinism check. It stops for views without API calls.
+- 2026-11-30: Added `src/mocks/artworkMocks.ts` (`createArtworkMocks(count?)`, 12 hardcoded artworks for `/api/artworks`), generated with `vrt-mock-factory`.
+- 2026-11-30: `vrt-mock-factory` now always saves the checked factory to `src/mocks/<item>Mocks.ts` and updates this file. It asks before overwriting a factory that something imports.
+- 2026-11-30: `vrt-mock-factory` gained a mandatory determinism review before saving (read-through, search, and `scripts/determinism-check.mjs`: blocked randomness/clock/locale/network calls and machine-setting reads, byte-identical output across two processes with different time zones, no shared state). It saves a `{ deterministic, violations, unit_test }` report to `analysis-json/vrt-mock-factory/` and saves the factory only when the report passes.
+- 2026-11-30: Gallery screenshot test in `gallery.visual.spec.ts` (`gallery-artworks.png`, all three projects): `/api/artworks` mocked with `createArtworkMocks()` through `GalleryPage.mockArtworks()`, date fixed with `fixDate()`, no masks. `GalleryPage.waitForReady()` now waits for the six card images, also for the ARIA test, which still uses the real API.
+- 2026-11-30: Added `page-object-review` skill: reviews one page object with its specs for SRP/OCP/DIP violations (page objects provided by `test.extend`, locator and action usage, leaked assertions, duplication, brittle selectors checked on the live DOM, test data outside factories). Approves only with no violations; reports go to `analysis-json/page-object-review/`.
+- 2026-11-30: Fixed all `page-object-review` findings: `main` moved to `BasePage`, shared `LiveWidgets` and `LanguagePicker` components, unused locators removed, API mocking and expected content moved to `src/mocks/`, configurable `GalleryPage` card count, and no more name or text locators in page objects.
+- 2026-11-30: Moved the level-1 `heading` getter from three page objects into `BasePage` (second `page-object-review` pass).
+- 2026-11-30: Page objects now come from Playwright fixtures (`src/fixtures/test.ts`, with an `expectedCards` option); specs no longer call `new`. `page-object-review` treats `new XPage(page)` outside the fixtures file as a DIP violation.
+- 2026-11-30: With 0 expected cards, `GalleryPage` now waits for the empty-gallery message, so a loading view no longer counts as ready.
+- 2026-11-30: `gallery-artworks.png` allows `threshold: 0.03` (agreed with the user) for a rare second rendering of the footer logo.
+- 2026-11-30: Added `skill-trigger-review` skill: checks whether a skill's description can fire on masking, thresholds, Page Objects or other neighbouring work, and returns `{ specific_enough, would_misfire_on, trigger_phrases, improved_description }`. A skill's own job doesn't count as a misfire. Reports are saved to `analysis-json/skill-trigger-review/`.
+- 2026-11-30: Narrowed the `vrt-mock-factory` description after `skill-trigger-review`: it now excludes masking and other flakiness fixes, thresholds, Page Objects and Playwright fixtures, wiring mocks into specs, and mocking API error responses.
+- 2026-11-30: Ran `skill-trigger-review` on all skills and applied the new descriptions: each one now lists its trigger phrases and ends with a `NOT for` clause. `vrt-analyze`, `vrt-baseline-stability` and `vrt-mask-analysis` had failed the specificity check.
+- 2026-11-30: Activity page screenshot test (`ActivityPage`, `activity.spec.ts`: `activity.png`, all three projects). `/api/activity` returns random entries dated from the real clock, so it is mocked with `createActivityMocks()` (`src/mocks/activityMocks.ts`, 6 hardcoded events, generated with `vrt-mock-factory`) through `mockActivityApi()`; date fixed with `fixDate()`, only the footer logo masked, zero tolerance.
+- 2026-11-30: Added `create-vrt-suite` skill: orchestrates the VRT skills into a gated suite for one view in en-US, pl-PL and de-DE, adds a failure-detection gate (injected changes must fail the tests), and reports `dependable` or `not_dependable` to `analysis-json/create-vrt-suite/`.
+- 2026-11-30: Added `createInsightMocks` (`src/mocks/insightMocks.ts`, 6 hardcoded artworks for `/api/insights`, generated with `vrt-mock-factory`) and `mockInsightsApi()`.
+- 2026-11-30: Added the Insights suite with `create-vrt-suite`: `InsightsPage`, `insights.spec.ts`, `insights.locale.spec.ts`, `insightCopy.ts`, 9 baselines and a select relayout in the ready wait. The `document` locator moved from `PayoutsPage` to `BasePage`.

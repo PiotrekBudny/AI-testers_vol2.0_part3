@@ -1,6 +1,6 @@
 ---
 name: aria-migration-assistant
-description: Compare before and after accessibility-tree YAML snapshots for the same view. Review changes to roles, accessible names, and hierarchy, explain their screen-reader impact, and return a JSON migration verdict. Use for ARIA snapshot diffs and semantic or native-element migrations.
+description: Compare before and after accessibility-tree YAML snapshots of the same view and return a JSON migration verdict covering changed roles, accessible names, hierarchy, states and their screen-reader impact. Use for "ARIA migration verdict", "before and after ARIA snapshots", "accessibility tree diff" or "review a semantic migration". NOT for performing native element migrations, updating ARIA baselines, comparing ARIA snapshots across locales, masking, thresholds or Page Objects.
 ---
 
 # ARIA migration assistant

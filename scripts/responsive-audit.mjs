@@ -216,7 +216,7 @@ const toRoute = (arg) => {
   const msysRewritten = arg.match(/^[A-Za-z]:[\\/].*?[\\/]Git([\\/].*)?$/);
   if (msysRewritten) return (msysRewritten[1] ?? '/').replaceAll('\\', '/');
   if (arg.startsWith('/')) return arg;
-  const spec = arg.match(/([^\\/]+)\.spec\.ts$/);
+  const spec = arg.match(/([^\\/]+?)(?:\.(?:locale|visual))?\.spec\.ts$/);
   const name = spec ? spec[1] : arg;
   return name === '' || name === 'home' ? '/' : `/${name}`;
 };
@@ -231,8 +231,11 @@ try {
       const page = await context.newPage();
       await page.clock.setFixedTime(FIXED_TIME);
       const fontProblems = await pinWebFonts(page);
-      await page.goto(new URL(route, BASE_URL).href);
+      const response = await page.goto(new URL(route, BASE_URL).href);
       await page.waitForLoadState('networkidle');
+      if (!response?.ok() || (await page.locator('main').count()) === 0) {
+        throw new Error(`No page to audit at ${route} (HTTP ${response?.status()}): error response or no <main>`);
+      }
       await page.evaluate(() => document.fonts.ready);
       assertFontsPinned(fontProblems);
       report[route][name] = await page.evaluate(audit);

@@ -1,6 +1,6 @@
 ---
 name: responsive-diff-analyzer
-description: Compare a page's mobile-light snapshots with its desktop-light and desktop-dark snapshots and decide, for every difference, whether it is intended responsive behaviour or a bug. Combines the baseline/actual images with a measured layout audit (horizontal scroll, overlaps, clipping, touch targets) and WCAG 2.2 checks (reflow at 320px, contrast, target size, alt text). Returns { responsive_correct, issues }. Use when asked to check responsive behaviour, mobile vs desktop differences, or responsive/WCAG problems of a page.
+description: Compare a page's mobile-light snapshots with its desktop-light and desktop-dark snapshots, classify every difference as responsive behaviour or a bug using a measured layout audit and responsive WCAG 2.2 checks, and return { responsive_correct, issues }. Use for "check responsive behaviour", "compare mobile and desktop snapshots", "responsive bug check" or "check reflow at 320px". NOT for vision based dark mode audits, general WCAG audits unrelated to responsive layout, analysing failed VRT runs, fixing layout CSS, masking, thresholds or Page Objects.
 ---
 
 # Responsive diff analyzer

@@ -1,6 +1,6 @@
 ---
 name: vrt-mask-analysis
-description: Decide which dynamic elements of a Pixelarium page must, should or could be masked in a VRT snapshot. Opens the page with Playwright MCP, takes its rendered HTML, proves by experiment whether each dynamic value is random, clock-driven or constant data, and returns a must_mask / should_mask / nice_to_mask JSON with verified selectors. Use when asked what to mask on a page, before writing a VRT test for a page with live or dynamic content.
+description: Decide which dynamic elements of a Pixelarium page must, should or could be masked in a VRT snapshot, proving the cause with Playwright MCP experiments and returning verified selectors as must_mask, should_mask and nice_to_mask JSON. Use for "what should I mask", "VRT mask analysis", "which elements need masking" or "find dynamic values to mask". NOT for writing VRT tests or Page Objects, applying masks in code, mocking API data or thresholds.
 ---
 
 # VRT mask analysis

@@ -1,33 +1,20 @@
 import { expect, type Locator } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { LiveWidgets } from './components/LiveWidgets';
 
 export class HomePage extends BasePage {
   readonly path = '/';
 
   static readonly FEATURED_COUNT = 3;
 
+  private readonly widgets = new LiveWidgets(this.page);
+
   get header(): Locator {
     return this.page.getByRole('banner');
   }
 
-  get footer(): Locator {
-    return this.page.getByRole('contentinfo');
-  }
-
   get hero(): Locator {
     return this.page.getByTestId('hero-section');
-  }
-
-  get heading(): Locator {
-    return this.hero.getByRole('heading', { level: 1 });
-  }
-
-  get liveCounter(): Locator {
-    return this.page.getByTestId('live-counter');
-  }
-
-  get countdown(): Locator {
-    return this.page.getByTestId('countdown-timer');
   }
 
   get featured(): Locator {
@@ -55,13 +42,13 @@ export class HomePage extends BasePage {
   }
 
   get dynamicMasks(): Locator[] {
-    return [this.liveCounter.locator(':scope > span:nth-of-type(2)'), this.artworkPrices];
+    return [this.widgets.liveCounterValue, this.artworkPrices];
   }
 
   override async waitForReady(): Promise<void> {
     await super.waitForReady();
     await expect(this.heading).toBeVisible();
-    await expect(this.countdown).toBeVisible();
+    await expect(this.widgets.countdown).toBeVisible();
     await expect(this.testimonial).toBeVisible();
     await this.expectImagesLoaded(this.artworkImages, HomePage.FEATURED_COUNT);
   }

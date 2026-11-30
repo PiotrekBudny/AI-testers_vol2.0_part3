@@ -1,0 +1,64 @@
+- main:
+  - /children: deep-equal
+  - heading "Statystyki twórcy" [level=1]
+  - text: "/Zadanie: [0-9A-F]+/"
+  - paragraph: Jak Twoje prace radziły sobie w wybranym okresie.
+  - group "Filtry statystyk":
+    - text: Kategoria
+    - combobox "Kategoria":
+      - option "Wszystkie kategorie" [selected]
+    - text: Zakres
+    - combobox "Zakres":
+      - option "Ostatnie 30 dni" [selected]
+      - option "Ostatnie 90 dni"
+    - button "Zastosuj filtry"
+  - paragraph: Przychód łącznie
+  - paragraph: 1704,00 zł
+  - paragraph: Wyświetlenia łącznie
+  - paragraph: 19 270
+  - paragraph: Okres raportowania
+  - paragraph: 16 gru 2025 – 15 sty 2026
+  - paragraph: Wygenerowano 10:00:00
+  - paragraph: Podsumowanie przychodów
+  - paragraph: 6 prac wygenerowało przychód w tym okresie.
+  - heading "Wyświetlenia wg pracy" [level=2]
+  - img "Wyświetlenia na pracę"
+  - heading "Wyniki wg pracy" [level=2]
+  - table:
+    - rowgroup:
+      - row "Praca Wyświetlenia Ulubione Przychód":
+        - columnheader "Praca"
+        - columnheader "Wyświetlenia"
+        - columnheader "Ulubione"
+        - columnheader "Przychód"
+    - rowgroup:
+      - row "Neon Horizon 5120 335 1245,00 zł":
+        - cell "Neon Horizon"
+        - cell "5120"
+        - cell "335"
+        - cell "1245,00 zł"
+      - row "Chromatic Drift 4230 285 145,00 zł":
+        - cell "Chromatic Drift"
+        - cell "4230"
+        - cell "285"
+        - cell "145,00 zł"
+      - row "Silent Harbour at First Light, Seen from the Old Northern Breakwater 3480 198 78,00 zł":
+        - cell "Silent Harbour at First Light, Seen from the Old Northern Breakwater"
+        - cell "3480"
+        - cell "198"
+        - cell "78,00 zł"
+      - row "Paper Lanterns 2760 178 63,00 zł":
+        - cell "Paper Lanterns"
+        - cell "2760"
+        - cell "178"
+        - cell "63,00 zł"
+      - row "Iron Bloom 2150 140 119,00 zł":
+        - cell "Iron Bloom"
+        - cell "2150"
+        - cell "140"
+        - cell "119,00 zł"
+      - row "Dust and Gold 1530 97 54,00 zł":
+        - cell "Dust and Gold"
+        - cell "1530"
+        - cell "97"
+        - cell "54,00 zł"

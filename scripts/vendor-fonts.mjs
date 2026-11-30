@@ -4,6 +4,12 @@ import { FONT_USER_AGENT, FONTS_DIR, GOOGLE_FONTS_CSS_URL } from '../src/support
 
 const stagingDir = `${FONTS_DIR}.download`;
 const previousDir = `${FONTS_DIR}.previous`;
+
+const restorePrevious = () => {
+  if (!existsSync(FONTS_DIR) && existsSync(previousDir)) renameSync(previousDir, FONTS_DIR);
+};
+
+restorePrevious();
 rmSync(stagingDir, { recursive: true, force: true });
 mkdirSync(stagingDir, { recursive: true });
 
@@ -24,10 +30,23 @@ try {
   rmSync(previousDir, { recursive: true, force: true });
   if (existsSync(FONTS_DIR)) renameSync(FONTS_DIR, previousDir);
   renameSync(stagingDir, FONTS_DIR);
-  rmSync(previousDir, { recursive: true, force: true });
   console.log(`Vendored ${fontUrls.length} font files and google-fonts.css into fixtures/fonts/`);
 } catch (error) {
-  rmSync(stagingDir, { recursive: true, force: true });
-  console.error(`Vendoring failed, fixtures/fonts/ left unchanged: ${error.message}`);
   process.exitCode = 1;
+  console.error(`Vendoring failed: ${error.message}`);
+  try {
+    restorePrevious();
+    console.error('fixtures/fonts/ left unchanged');
+  } catch (restoreError) {
+    console.error(`Could not restore fixtures/fonts/, the old files are in ${previousDir}: ${restoreError.message}`);
+  }
+  rmSync(stagingDir, { recursive: true, force: true });
+}
+
+if (!process.exitCode) {
+  try {
+    rmSync(previousDir, { recursive: true, force: true });
+  } catch (error) {
+    console.warn(`Fonts updated, but the old copy at ${previousDir} could not be removed: ${error.message}`);
+  }
 }

@@ -1,6 +1,6 @@
 ---
 name: i18n-layout-audit
-description: Audit a localized view in Playwright MCP for text clipping, ellipses, overflow, and overlap. Compare locale baselines, identify Tailwind causes, and report which defects a pixel diff would catch. Use when reviewing layout after translation or when checking a new language baseline.
+description: Audit a localized view in Playwright MCP for text clipping, ellipses, overflow and overlap, compare locale baselines, name likely Tailwind causes and report which defects a pixel diff would catch. Use for "i18n layout audit", "translated text is clipped", "layout review after translation" or "check a new language layout". NOT for VRT baseline stability checks, responsive checks unrelated to translation, fixing layout CSS or writing translations, masking, thresholds or Page Objects.
 ---
 
 # i18n layout audit

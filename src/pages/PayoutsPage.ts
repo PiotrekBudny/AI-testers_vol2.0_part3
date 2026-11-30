@@ -1,34 +1,25 @@
 import type { Locator } from '@playwright/test';
 import { BasePage } from './BasePage';
+import { LanguagePicker } from './components/LanguagePicker';
 
 export class PayoutsPage extends BasePage {
   readonly path = '/payouts';
 
-  get main(): Locator {
-    return this.page.getByRole('main');
+  readonly languagePicker = new LanguagePicker(this.page);
+
+  get pendingStatus(): Locator {
+    return this.main.getByTestId('payouts-balance').locator('p:nth-of-type(3)');
   }
 
-  get heading(): Locator {
-    return this.main.getByRole('heading', { level: 1 });
+  get exportControl(): Locator {
+    return this.main.getByTestId('payouts-export');
   }
 
-  get document(): Locator {
-    return this.page.locator('html');
-  }
-
-  get englishPendingStatus(): Locator {
-    return this.main.getByRole('paragraph').filter({ hasText: /^Pending clearance$/ });
+  get dynamicMasks(): Locator[] {
+    return [this.main.getByTestId('payouts-ref')];
   }
 
   get saveButton(): Locator {
     return this.main.getByTestId('payouts-submit');
-  }
-
-  exportButton(label: string): Locator {
-    return this.main.getByRole('button', { name: label, exact: true });
-  }
-
-  async selectLanguage(label: string): Promise<void> {
-    await this.page.getByRole('button', { name: label, exact: true }).click();
   }
 }

@@ -31,8 +31,14 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
   `locale-en-US`, `locale-pl-PL`, and `locale-de-DE` use the desktop-light profile with their own browser locale.
   Payouts also selects the app language through its visible language picker.
   Run them together with `npx playwright test payouts`.
-- Payouts tracks the known Export keyboard defect, document language mismatch, untranslated German status,
-  and unstable screenshot in separate `test.fixme` cases with `bug` annotations. Its other locale checks run normally.
+- Payouts tracks the known Export keyboard defect, document language mismatch and untranslated German status
+  in separate `test.fixme` cases with `bug` annotations. Its other locale checks run normally, including the
+  full-page screenshot.
+  - Payouts uses `fixDate()` (payout date and footer year follow the clock) and masks only the reference
+    (`Math.random`) through `PayoutsPage.dynamicMasks`.
+  - Export presence and the localized pending status are asserted by test id, apart from the ARIA snapshot.
+    The ARIA YAML covers the balance block and recipient values. German matches the status as any paragraph.
+  - The German screenshot baseline shows two app defects: the English status and a truncated Save label.
 - Rendering defaults include locale `en-US`, timezone `UTC`, animations disabled, and caret hidden.
 
 ## Playwright MCP
@@ -191,7 +197,6 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     running, and `AboutPage.waitForReady()` waits for the final values.
   - Every full-page snapshot needs `fixDate()` or `freezeClock()`, even without visible time content: the footer
     shows `© <current year>` from the real date, so an unpinned baseline breaks every 1 January.
-    Payouts captures the live reference, payout date, and footer year pending baseline review.
   - Pausing before `goto()` also stops startup timers and `requestAnimationFrame`. When you add `freezeClock()`
     to a page, check that the frozen baseline looks like the real page (no element stuck mid-fade or missing).
     The home and live baselines were checked.
@@ -348,3 +353,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Added `i18n-layout-audit` to review localized text layout with Playwright MCP and explain which issues a pixel diff would catch.
 - 2026-11-29: Added `i18n-aria-audit` to compare accessibility structure between locales and verify native control fixes with exact YAML and keyboard evidence.
 - 2026-11-29: Marked known Payouts bugs with individual `test.fixme` cases, added a native button and Tab contract for Export, and excluded `@aria` tests from screenshot updates.
+- 2026-11-30: Closed Payouts coverage gaps from code review: screenshot test re-enabled (`fixDate()` + reference mask), balance and recipient values added to the ARIA baselines, active Export presence check, and a per-locale pending status assertion by test id instead of an English text absence check.

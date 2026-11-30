@@ -101,6 +101,7 @@ fixtures/fonts/                   # vendored web fonts (Inter, JetBrains Mono; S
 fixtures/font-licenses/           # license notices retained when font fixtures are refreshed
 .claude/settings.json             # project hooks (VRT post-test hook), committed
 .claude/hooks/vrt-post-test.mjs   # after a test run with diffs, tells Claude to offer analysis
+.claude/skills/create-vrt-suite/  # orchestrator: composes the skills below into a gated three-language VRT suite
 .claude/skills/vrt-analyze/       # VRT analysis procedure + severity/action rubric
 .claude/skills/vrt-mask-analysis/ # decides what to mask on a page (MCP + clock/Math.random experiments)
 .claude/skills/vrt-baseline-stability/ # judges if a spec's baselines are stable (repeat runs + MCP timing probe)
@@ -115,6 +116,18 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 .claude/skills/skill-trigger-review/     # reviews a skill's description: misfires on neighbouring tasks, trigger phrases,
                                          # rewritten description; review only
 ```
+
+## Building a suite (Claude Code)
+
+- `create-vrt-suite` builds or completes the suite for one view: a standard spec (`<view>.spec.ts`, three
+  projects) and a locale spec (`<view>.locale.spec.ts`, en-US, pl-PL, de-DE). It composes the other skills in
+  gated phases: mocks, masks, language audits, code, page object review, baselines, appearance audits, stability
+  and failure detection. `skill-trigger-review` isn't a phase. It's used when a skill description changes.
+- Failure detection injects temporary changes in the browser and requires the intended assertion to fail, then
+  restores the spec. Those runs use `--update-snapshots=none --reporter=list`.
+- The report goes to `analysis-json/create-vrt-suite/`. `dependable` requires every gate to be `pass` or
+  `not_applicable`.
+- A change to a composed skill's inputs, outputs or limits needs a check of the phase that uses it.
 
 ## VRT results analysis (Claude Code)
 
@@ -419,3 +432,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: Narrowed the `vrt-mock-factory` description after `skill-trigger-review`: it now excludes masking and other flakiness fixes, thresholds, Page Objects and Playwright fixtures, wiring mocks into specs, and mocking API error responses.
 - 2026-11-30: Ran `skill-trigger-review` on all skills and applied the new descriptions: each one now lists its trigger phrases and ends with a `NOT for` clause. `vrt-analyze`, `vrt-baseline-stability` and `vrt-mask-analysis` had failed the specificity check.
 - 2026-11-30: Activity page screenshot test (`ActivityPage`, `activity.spec.ts`: `activity.png`, all three projects). `/api/activity` returns random entries dated from the real clock, so it is mocked with `createActivityMocks()` (`src/mocks/activityMocks.ts`, 6 hardcoded events, generated with `vrt-mock-factory`) through `mockActivityApi()`; date fixed with `fixDate()`, only the footer logo masked, zero tolerance.
+- 2026-11-30: Added `create-vrt-suite` skill: orchestrates the VRT skills into a gated suite for one view in en-US, pl-PL and de-DE, adds a failure-detection gate (injected changes must fail the tests), and reports `dependable` or `not_dependable` to `analysis-json/create-vrt-suite/`.

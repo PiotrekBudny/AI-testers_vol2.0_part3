@@ -14,6 +14,10 @@ export abstract class BasePage {
     return this.page.getByRole('main');
   }
 
+  get footer(): Locator {
+    return this.page.getByRole('contentinfo');
+  }
+
   get heading(): Locator {
     return this.main.getByRole('heading', { level: 1 });
   }

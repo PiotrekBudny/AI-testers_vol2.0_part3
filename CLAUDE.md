@@ -72,8 +72,8 @@ src/pages/          # page objects: BasePage + one class per page
 src/fixtures/test.ts  # Playwright fixtures that provide the page objects to specs
 src/support/environment.mts  # shared test environment: fixed time, project device options, font pinning
 src/pages/components/  # shared page parts used by page objects: LiveWidgets, LanguagePicker
-src/mocks/          # hardcoded test data: API mock factories (artworkMocks.ts for GET /api/artworks),
-                    # API route helpers (mockArtworksApi.ts) and expected content (aboutContent.ts, payoutCopy.ts)
+src/mocks/          # hardcoded test data: API mock factories (artworkMocks.ts, activityMocks.ts),
+                    # API route helpers (mockArtworksApi.ts, mockActivityApi.ts) and expected content (aboutContent.ts, payoutCopy.ts)
 tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
   desktop-light/      # one folder per project, then <spec file>/<name>.png
@@ -245,7 +245,11 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Images in a ready-wait: use `BasePage.expectImagesLoaded(locator, count)`. It requires `complete` and
   `naturalWidth > 0`, so a broken (404) image fails instead of ending up in a baseline.
 - Masks live in the page object as a `dynamicMasks: Locator[]` getter (only `Math.random` values and catalogue
-  data). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
+  data, plus the exception below). Never mask what `freezeClock()` already stabilises (countdowns, "Xd ago", carousels).
+  - Exception (agreed with the user): `ActivityPage.dynamicMasks` masks the footer logo. One of 30 parallel
+    runs differed by 510 px on `desktop-dark`, with the visible diff on that logo, likely the second rendering
+    described for `gallery-artworks.png` (cause not confirmed). The mask keeps zero tolerance everywhere else,
+    but a changed or broken footer logo no longer fails `activity.png`.
 - Before committing a new or changed baseline, run the `vrt-baseline-stability` skill on its spec. Passing
   repeat runs alone isn't enough.
 - **No comments in any file**: code, config, scripts, hooks, `.gitignore`/`.gitattributes`. Use clear names, and
@@ -262,7 +266,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     (counters, images, etc.) and call `super.waitForReady()` first.
   - `freezeClock(time = BasePage.FIXED_TIME)` installs and pauses Playwright's clock. Call it before `goto()`.
   - `fixDate(time = BasePage.FIXED_TIME)` only pins `Date` (`setFixedTime`); timers keep running. Call it before `goto()`.
-- Locators are getters on the page class. Specs don't build their own page locators. `main` and the level-1 `heading` live in `BasePage`.
+- Locators are getters on the page class. Specs don't build their own page locators. `main`, `footer` and the level-1 `heading` live in `BasePage`.
 - A page part that appears on several pages is a component class in `src/pages/components/`. It receives `page` in
   its constructor and doesn't extend `BasePage`. `LiveWidgets` (countdown, visitor counter) is used inside
   `HomePage` and `LivePage`. `LanguagePicker` is exposed as `PayoutsPage.languagePicker`.
@@ -295,7 +299,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Specs get page objects from Playwright fixtures and **never create them with `new`**. Import `test` and
   `expect` from `src/fixtures/test.ts`. It's the only place that calls `new XPage(page)`.
   - Fixtures are named after the page (`homePage`, `aboutPage`, `livePage`, `studioPage`, `galleryPage`,
-    `payoutsPage`). A new page object gets a fixture in the same change.
+    `payoutsPage`, `activityPage`). A new page object gets a fixture in the same change.
   - A fixture only builds the page object. Clock setup, mocks, `goto()` and assertions stay in the spec, because
     they differ between tests and their order matters (clock and mocks before `goto()`).
   - A constructor value that tests need to vary is an option fixture: `test.use({ expectedCards: 0 })` changes
@@ -414,3 +418,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: Added `skill-trigger-review` skill: checks whether a skill's description can fire on masking, thresholds, Page Objects or other neighbouring work, and returns `{ specific_enough, would_misfire_on, trigger_phrases, improved_description }`. A skill's own job doesn't count as a misfire. Reports are saved to `analysis-json/skill-trigger-review/`.
 - 2026-11-30: Narrowed the `vrt-mock-factory` description after `skill-trigger-review`: it now excludes masking and other flakiness fixes, thresholds, Page Objects and Playwright fixtures, wiring mocks into specs, and mocking API error responses.
 - 2026-11-30: Ran `skill-trigger-review` on all skills and applied the new descriptions: each one now lists its trigger phrases and ends with a `NOT for` clause. `vrt-analyze`, `vrt-baseline-stability` and `vrt-mask-analysis` had failed the specificity check.
+- 2026-11-30: Activity page screenshot test (`ActivityPage`, `activity.spec.ts`: `activity.png`, all three projects). `/api/activity` returns random entries dated from the real clock, so it is mocked with `createActivityMocks()` (`src/mocks/activityMocks.ts`, 6 hardcoded events, generated with `vrt-mock-factory`) through `mockActivityApi()`; date fixed with `fixDate()`, only the footer logo masked, zero tolerance.

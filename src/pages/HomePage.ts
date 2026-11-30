@@ -13,10 +13,6 @@ export class HomePage extends BasePage {
     return this.page.getByRole('banner');
   }
 
-  get footer(): Locator {
-    return this.page.getByRole('contentinfo');
-  }
-
   get hero(): Locator {
     return this.page.getByTestId('hero-section');
   }

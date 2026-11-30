@@ -1,5 +1,6 @@
 import { test as base } from '@playwright/test';
 import { AboutPage } from '../pages/AboutPage';
+import { ActivityPage } from '../pages/ActivityPage';
 import { GalleryPage } from '../pages/GalleryPage';
 import { HomePage } from '../pages/HomePage';
 import { LivePage } from '../pages/LivePage';
@@ -12,6 +13,7 @@ interface PageObjectOptions {
 
 interface PageObjects {
   aboutPage: AboutPage;
+  activityPage: ActivityPage;
   galleryPage: GalleryPage;
   homePage: HomePage;
   livePage: LivePage;
@@ -23,6 +25,9 @@ export const test = base.extend<PageObjects & PageObjectOptions>({
   expectedCards: [GalleryPage.PAGE_SIZE, { option: true }],
   aboutPage: async ({ page }, use) => {
     await use(new AboutPage(page));
+  },
+  activityPage: async ({ page }, use) => {
+    await use(new ActivityPage(page));
   },
   galleryPage: async ({ page, expectedCards }, use) => {
     await use(new GalleryPage(page, expectedCards));

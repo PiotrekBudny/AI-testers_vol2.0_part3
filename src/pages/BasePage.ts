@@ -10,6 +10,10 @@ export abstract class BasePage {
 
   constructor(readonly page: Page) {}
 
+  get document(): Locator {
+    return this.page.locator('html');
+  }
+
   get main(): Locator {
     return this.page.getByRole('main');
   }

@@ -7,10 +7,6 @@ export class PayoutsPage extends BasePage {
 
   readonly languagePicker = new LanguagePicker(this.page);
 
-  get document(): Locator {
-    return this.page.locator('html');
-  }
-
   get pendingStatus(): Locator {
     return this.main.getByTestId('payouts-balance').locator('p:nth-of-type(3)');
   }

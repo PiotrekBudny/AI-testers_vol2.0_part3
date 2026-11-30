@@ -3,6 +3,7 @@ import { AboutPage } from '../pages/AboutPage';
 import { ActivityPage } from '../pages/ActivityPage';
 import { GalleryPage } from '../pages/GalleryPage';
 import { HomePage } from '../pages/HomePage';
+import { InsightsPage } from '../pages/InsightsPage';
 import { LivePage } from '../pages/LivePage';
 import { PayoutsPage } from '../pages/PayoutsPage';
 import { StudioPage } from '../pages/StudioPage';
@@ -16,6 +17,7 @@ interface PageObjects {
   activityPage: ActivityPage;
   galleryPage: GalleryPage;
   homePage: HomePage;
+  insightsPage: InsightsPage;
   livePage: LivePage;
   payoutsPage: PayoutsPage;
   studioPage: StudioPage;
@@ -34,6 +36,9 @@ export const test = base.extend<PageObjects & PageObjectOptions>({
   },
   homePage: async ({ page }, use) => {
     await use(new HomePage(page));
+  },
+  insightsPage: async ({ page }, use) => {
+    await use(new InsightsPage(page));
   },
   livePage: async ({ page }, use) => {
     await use(new LivePage(page));

@@ -39,6 +39,31 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
   - Export presence and the localized pending status are asserted by test id, apart from the ARIA snapshot.
     The ARIA YAML covers the balance block and recipient values. German matches the status as any paragraph.
   - The German screenshot baseline shows two app defects: the English status and a truncated Save label.
+- Insights (`/insights`, no link in the UI) has `insights.spec.ts` (three standard projects) and
+  `insights.locale.spec.ts` (three locales).
+  - `/api/insights` returns random counts, so every test mocks it with `createInsightMocks()` through
+    `mockInsightsApi()` and fixes the date with `fixDate()`. Only the job ID (`Math.random`) is masked. The mask
+    also covers the "Job:" label, which shares the text node, so both specs assert the label and ID format by text (the standard spec covers dark and mobile).
+  - Expected copy per locale is in `insightCopy.ts`. Revenue isn't asserted by text: the same amount shows as USD,
+    PLN or EUR without conversion, and it isn't confirmed that this is intended. The screenshots and ARIA baselines
+    record the current values.
+  - The `insights.aria.yml` files are hand-tightened: `/children: deep-equal`, exact values, and one quoted regex
+    for the job ID (`"/Job: [0-9A-F]+/"`; unquoted, the `: ` is invalid YAML). `--update-snapshots=changed` writes
+    the random job ID and loose number patterns back, so review and restore these after any refresh.
+  - `InsightsPage.waitForReady()` waits for the fonts and lays the two filter selects out again. A select first laid
+    out before the web font arrives keeps its text at a different position, even after `document.fonts.ready`
+    (1193 raw pixels; delaying the fonts by 300 ms reproduces it). 2 of 10 parallel `desktop-light` runs failed
+    without the step, and the first `desktop-dark` baseline had captured that stale state. Other pages with a
+    `<select>` can hit the same problem.
+  - Known defects with `test.fixme`: the range select and Apply filters do nothing (the category select also has
+    only "All categories"), dates and times follow the browser locale instead of the selected language,
+    `<html lang>` stays `en`, and pl-PL and de-DE scroll horizontally at 320px.
+  - Visible in the baselines: table columns almost touch on `mobile-light`, and several texts have low contrast
+    (muted "Generated" and job text, the "Apply filters" label, green revenue in light, faint select borders in
+    dark; the dark mode values are estimates).
+  - Reported only, no test: the shared header overflows at 768px (no baseline at that width) and the language
+    group's accessible name stays "Language" (shared header, outside the `main` ARIA scope).
+  - Not covered: loading, empty and API error states, and layouts at 320px and 768px.
 - Rendering defaults include locale `en-US`, timezone `UTC`, animations disabled, and caret hidden.
 
 ## Playwright MCP
@@ -72,8 +97,8 @@ src/pages/          # page objects: BasePage + one class per page
 src/fixtures/test.ts  # Playwright fixtures that provide the page objects to specs
 src/support/environment.mts  # shared test environment: fixed time, project device options, font pinning
 src/pages/components/  # shared page parts used by page objects: LiveWidgets, LanguagePicker
-src/mocks/          # hardcoded test data: API mock factories (artworkMocks.ts, activityMocks.ts),
-                    # API route helpers (mockArtworksApi.ts, mockActivityApi.ts) and expected content (aboutContent.ts, payoutCopy.ts)
+src/mocks/          # hardcoded test data: API mock factories (artworkMocks.ts, activityMocks.ts, insightMocks.ts),
+                    # API route helpers (mockArtworksApi.ts, mockActivityApi.ts, mockInsightsApi.ts) and expected content (aboutContent.ts, payoutCopy.ts, insightCopy.ts)
 tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
   desktop-light/      # one folder per project, then <spec file>/<name>.png
@@ -279,7 +304,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     (counters, images, etc.) and call `super.waitForReady()` first.
   - `freezeClock(time = BasePage.FIXED_TIME)` installs and pauses Playwright's clock. Call it before `goto()`.
   - `fixDate(time = BasePage.FIXED_TIME)` only pins `Date` (`setFixedTime`); timers keep running. Call it before `goto()`.
-- Locators are getters on the page class. Specs don't build their own page locators. `main`, `footer` and the level-1 `heading` live in `BasePage`.
+- Locators are getters on the page class. Specs don't build their own page locators. `document` (the `html` element), `main`, `footer` and the level-1 `heading` live in `BasePage`.
 - A page part that appears on several pages is a component class in `src/pages/components/`. It receives `page` in
   its constructor and doesn't extend `BasePage`. `LiveWidgets` (countdown, visitor counter) is used inside
   `HomePage` and `LivePage`. `LanguagePicker` is exposed as `PayoutsPage.languagePicker`.
@@ -312,7 +337,7 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Specs get page objects from Playwright fixtures and **never create them with `new`**. Import `test` and
   `expect` from `src/fixtures/test.ts`. It's the only place that calls `new XPage(page)`.
   - Fixtures are named after the page (`homePage`, `aboutPage`, `livePage`, `studioPage`, `galleryPage`,
-    `payoutsPage`, `activityPage`). A new page object gets a fixture in the same change.
+    `payoutsPage`, `activityPage`, `insightsPage`). A new page object gets a fixture in the same change.
   - A fixture only builds the page object. Clock setup, mocks, `goto()` and assertions stay in the spec, because
     they differ between tests and their order matters (clock and mocks before `goto()`).
   - A constructor value that tests need to vary is an option fixture: `test.use({ expectedCards: 0 })` changes
@@ -433,3 +458,5 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: Ran `skill-trigger-review` on all skills and applied the new descriptions: each one now lists its trigger phrases and ends with a `NOT for` clause. `vrt-analyze`, `vrt-baseline-stability` and `vrt-mask-analysis` had failed the specificity check.
 - 2026-11-30: Activity page screenshot test (`ActivityPage`, `activity.spec.ts`: `activity.png`, all three projects). `/api/activity` returns random entries dated from the real clock, so it is mocked with `createActivityMocks()` (`src/mocks/activityMocks.ts`, 6 hardcoded events, generated with `vrt-mock-factory`) through `mockActivityApi()`; date fixed with `fixDate()`, only the footer logo masked, zero tolerance.
 - 2026-11-30: Added `create-vrt-suite` skill: orchestrates the VRT skills into a gated suite for one view in en-US, pl-PL and de-DE, adds a failure-detection gate (injected changes must fail the tests), and reports `dependable` or `not_dependable` to `analysis-json/create-vrt-suite/`.
+- 2026-11-30: Added `createInsightMocks` (`src/mocks/insightMocks.ts`, 6 hardcoded artworks for `/api/insights`, generated with `vrt-mock-factory`) and `mockInsightsApi()`.
+- 2026-11-30: Added the Insights suite with `create-vrt-suite`: `InsightsPage`, `insights.spec.ts`, `insights.locale.spec.ts`, `insightCopy.ts`, 9 baselines and a select relayout in the ready wait. The `document` locator moved from `PayoutsPage` to `BasePage`.

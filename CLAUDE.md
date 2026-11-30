@@ -208,6 +208,8 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
     can't stay hidden behind stale fixtures.
   - `npm run fonts:vendor` downloads into `fixtures/fonts.download/` and replaces `fixtures/fonts/` only when
     every file has arrived. On a network error it exits 1 and leaves the fixtures untouched.
+  - If the folder swap fails, the script restores the old `fixtures/fonts/`. A run that finds only
+    `fixtures/fonts.previous/` restores it before doing anything else.
   - Why: Google Fonts returns different font files for the same request (by User-Agent, client hints and CDN
     edge). On `mobile-light` it served two different Inter builds about 1 in 8 times, so fresh contexts flipped
     between two glyph renderings (2–121 px diffs on every glyph edge, 14–18 of 60 runs failing). Forwarding the
@@ -354,3 +356,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-29: Added `i18n-aria-audit` to compare accessibility structure between locales and verify native control fixes with exact YAML and keyboard evidence.
 - 2026-11-29: Marked known Payouts bugs with individual `test.fixme` cases, added a native button and Tab contract for Export, and excluded `@aria` tests from screenshot updates.
 - 2026-11-30: Closed Payouts coverage gaps from code review: screenshot test re-enabled (`fixDate()` + reference mask), balance and recipient values added to the ARIA baselines, active Export presence check, and a per-locale pending status assertion by test id instead of an English text absence check.
+- 2026-11-30: `responsive-audit.mjs` maps `.locale`/`.visual` spec names to their page route and fails on an error response or a page without `<main>` (unknown routes return HTTP 200). `vendor-fonts.mjs` restores the old fonts when the folder swap fails.

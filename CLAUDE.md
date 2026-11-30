@@ -192,6 +192,14 @@ fixtures/font-licenses/           # license notices retained when font fixtures 
 - Wait for a stable state before taking a screenshot (e.g. `networkidle`, specific element visible). No arbitrary `waitForTimeout`.
 - Mask or hide dynamic content (dates, random data, avatars) with the `mask` option instead of loosening thresholds.
 - Default tolerance: **zero** (`maxDiffPixels: 0`, `threshold: 0`, global). Any changed pixel fails. Loosen it per assertion only when the user agrees, and record why in the commit body.
+  - Only exception: `gallery-artworks.png` uses `threshold: 0.03` (`maxDiffPixels` stays 0; all three
+    projects). The footer logo (893×201 PNG shown at 106.6×24) has two renderings under parallel load on
+    `desktop-light`: 315 px over a zero threshold, at most 9/255 per channel, identical in both failed runs. A probe
+    with 6 parallel browsers hit it in 3 of 240 and 3 of 480 screenshots. Waiting for `img.decode()` didn't help
+    (4 of 480). The cause, likely Chromium's image downscaling, isn't confirmed. 0.025 still left 1 px.
+  - What it hides: faint colour changes on this screenshot, such as a page background going from `#f9fafb` to
+    `#f3f4f6` (checked). A changed price digit, a changed title letter and hidden footer text still fail
+    (checked). Other pages' screenshots stay at zero.
 - Because tolerance is zero, `npm run test:update` rewrites every screenshot baseline that differs at all. Review the diff before committing.
 - Time and timers: pages with clock- or timer-driven content call `await xPage.freezeClock()` **before**
   `goto()`. It runs `page.clock.install({ time })` + `page.clock.pauseAt(time)` with `BasePage.FIXED_TIME`.
@@ -398,3 +406,4 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: Moved the level-1 `heading` getter from three page objects into `BasePage` (second `page-object-review` pass).
 - 2026-11-30: Page objects now come from Playwright fixtures (`src/fixtures/test.ts`, with an `expectedCards` option); specs no longer call `new`. `page-object-review` treats `new XPage(page)` outside the fixtures file as a DIP violation.
 - 2026-11-30: With 0 expected cards, `GalleryPage` now waits for the empty-gallery message, so a loading view no longer counts as ready.
+- 2026-11-30: `gallery-artworks.png` allows `threshold: 0.03` (agreed with the user) for a rare second rendering of the footer logo.

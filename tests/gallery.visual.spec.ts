@@ -16,5 +16,5 @@ test('gallery with artworks matches baseline', async ({ page, galleryPage, expec
   await galleryPage.goto();
 
   await expect(galleryPage.artworkTitles).toHaveText(artworks.slice(0, expectedCards).map(({ title }) => title));
-  await expect(page).toHaveScreenshot('gallery-artworks.png', { fullPage: true });
+  await expect(page).toHaveScreenshot('gallery-artworks.png', { fullPage: true, threshold: 0.03 });
 });

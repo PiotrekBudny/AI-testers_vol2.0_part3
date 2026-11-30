@@ -70,6 +70,7 @@ Visual regression testing (VRT) suite for the **Pixelarium** app, built with Pla
 ```
 src/pages/          # page objects: BasePage + one class per page
 src/support/environment.mts  # shared test environment: fixed time, project device options, font pinning
+src/mocks/          # hardcoded mock API data factories, such as artworkMocks.ts (GET /api/artworks)
 tests/              # spec files (*.spec.ts), one per page (e.g. about.spec.ts)
 baselines/          # EXPECTED snapshots — COMMITTED to git
   desktop-light/      # one folder per project, then <spec file>/<name>.png
@@ -360,5 +361,7 @@ BREAKING CHANGE: fixture `galleryPage` renamed to `collectionPage`
 - 2026-11-30: Closed Payouts coverage gaps from code review: screenshot test re-enabled (`fixDate()` + reference mask), balance and recipient values added to the ARIA baselines, active Export presence check, and a per-locale pending status assertion by test id instead of an English text absence check.
 - 2026-11-30: `responsive-audit.mjs` maps `.locale`/`.visual` spec names to their page route and fails on an error response or a page without `<main>` (unknown routes return HTTP 200). `vendor-fonts.mjs` restores the old fonts when the folder swap fails.
 - 2026-11-30: Added `vrt-mock-factory` skill: analyses a view (network calls, response shape, rendering) and returns one TypeScript block (interface + `slice(count)` factory, every value hardcoded) plus a one-line `toEqual` determinism check. It stops for views without API calls.
+- 2026-11-30: Added `src/mocks/artworkMocks.ts` (`createArtworkMocks(count?)`, 12 hardcoded artworks for `/api/artworks`), generated with `vrt-mock-factory`.
 - 2026-11-30: `vrt-mock-factory` now always saves the checked factory to `src/mocks/<item>Mocks.ts` and updates this file. It asks before overwriting a factory that something imports.
 - 2026-11-30: `vrt-mock-factory` gained a mandatory determinism review before saving (read-through, search, and `scripts/determinism-check.mjs`: blocked randomness/clock/locale/network calls and machine-setting reads, byte-identical output across two processes with different time zones, no shared state). It saves a `{ deterministic, violations, unit_test }` report to `analysis-json/vrt-mock-factory/` and saves the factory only when the report passes.
+- 2026-11-30: Gallery screenshot test in `gallery.visual.spec.ts` (`gallery-artworks.png`, all three projects): `/api/artworks` mocked with `createArtworkMocks()` through `GalleryPage.mockArtworks()`, date fixed with `fixDate()`, no masks. `GalleryPage.waitForReady()` now waits for the six card images, also for the ARIA test, which still uses the real API.
